@@ -43,11 +43,14 @@ class ProfileSelfServiceTest extends TestCase
         $dosen = $this->buatUserDenganPegawai('Dosen', '1234567890123456');
         $staf = $this->buatUserDenganPegawai('Staf', '1234567890123457');
 
-        // Tanpa profil baru, kedua user tidak memiliki flag dosen/struktural
+        // Tanpa baris di profils_dosen, dosen = false.
+        // Profil struktural otomatis dibuat untuk semua pegawai saat akses /profile.
         $this->actingAs($dosen)->getJson('/api/profile')->assertOk()
-            ->assertJsonPath('data.has_dosen_profil', false);
+            ->assertJsonPath('data.has_dosen_profil', false)
+            ->assertJsonPath('data.has_structural_profil', true);
         $this->actingAs($staf)->getJson('/api/profile')->assertOk()
-            ->assertJsonPath('data.has_structural_profil', false);
+            ->assertJsonPath('data.has_dosen_profil', false)
+            ->assertJsonPath('data.has_structural_profil', true);
     }
 
     public function test_user_updates_own_identity_and_contact_fields(): void

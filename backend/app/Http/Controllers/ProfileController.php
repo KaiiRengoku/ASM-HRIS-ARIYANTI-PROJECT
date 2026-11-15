@@ -18,11 +18,15 @@ class ProfileController extends Controller
             'roles',
         ]);
 
+        // Auto-create struktural profile if doesn't exist (all employees have one)
+        if (!$user->employee->strukturalProfil) {
+            $user->employee->strukturalProfil()->create([]);
+            $user->employee->refresh();
+        }
+
         $data = $user->toArray();
         $data['has_dosen_profil'] = $user->hasDosenProfil();
         $data['has_structural_profil'] = $user->hasStrukturalProfil();
-
-        // Backward-compat flag — frontend still references is_dosen
         $data['is_dosen'] = $data['has_dosen_profil'];
 
         return response()->json(['success' => true, 'data' => $data]);
@@ -51,6 +55,10 @@ class ProfileController extends Controller
         ]);
 
         $employee->update(Arr::except($validated, ['riwayat_penelitian_pengabdian']));
+        // Ensure struktural profile exists
+        if (!$employee->strukturalProfil) {
+            $employee->strukturalProfil()->create([]);
+        }
         $user->load(['employee.position', 'employee.dosenProfil', 'employee.strukturalProfil', 'roles']);
         $data = $user->toArray();
         $data['has_dosen_profil'] = $user->hasDosenProfil();
