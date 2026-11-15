@@ -110,4 +110,24 @@ class Employee extends Model
     {
         return $this->hasMany(EmployeePositionHistory::class);
     }
+
+    public function dosenProfil()
+    {
+        return $this->hasOne(ProfilDosen::class);
+    }
+
+    public function strukturalProfil()
+    {
+        return $this->hasOne(ProfilStruktural::class);
+    }
+
+    public function hasDosenProfil(): bool
+    {
+        return $this->dosenProfil()->exists();
+    }
+
+    public function hasStrukturalProfil(): bool
+    {
+        return $this->strukturalProfil()->exists();
+    }
 }

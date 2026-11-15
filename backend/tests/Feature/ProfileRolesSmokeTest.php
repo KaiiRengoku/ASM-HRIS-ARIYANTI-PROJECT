@@ -61,13 +61,19 @@ class ProfileRolesSmokeTest extends TestCase
     {
         $response = $this->actingAs($this->hrdUser)->getJson('/api/profile');
 
-        $response->assertOk()->assertJsonPath('data.is_dosen', false);
+        $response->assertOk()->assertJsonPath('data.has_dosen_profil', false);
     }
 
     public function test_lecturer_profile_menandai_is_dosen_true(): void
     {
+        // Set up dosen profil first
+        \App\Models\ProfilDosen::create([
+            'employee_id' => $this->dosenUser->employee_id,
+            'nidn' => '0123456789',
+        ]);
+
         $response = $this->actingAs($this->dosenUser)->getJson('/api/profile');
 
-        $response->assertOk()->assertJsonPath('data.is_dosen', true);
+        $response->assertOk()->assertJsonPath('data.has_dosen_profil', true);
     }
 }

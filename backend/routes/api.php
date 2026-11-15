@@ -20,6 +20,10 @@ use App\Http\Controllers\ProfileTeachingAssignmentController;
 use App\Http\Controllers\ProfileSkRecordController;
 use App\Http\Controllers\ProfileCertificationController;
 use App\Http\Controllers\ProfilePositionHistoryController;
+use App\Http\Controllers\ProfileDosenController;
+use App\Http\Controllers\ProfileStrukturalController;
+use App\Http\Controllers\ProfileDosenSkController;
+use App\Http\Controllers\ProfileStrukturalSkController;
 use App\Http\Controllers\RolePermissionController;
 use Illuminate\Support\Facades\Route;
 
@@ -170,4 +174,25 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/sk-records', [ProfileSkRecordController::class, 'store']);
     Route::put('/profile/sk-records/{skRecord}', [ProfileSkRecordController::class, 'update']);
     Route::delete('/profile/sk-records/{skRecord}', [ProfileSkRecordController::class, 'destroy']);
+
+    // Two-profile system (Dosen & Struktural)
+    Route::prefix('profile/dosen')->group(function () {
+        Route::get('', [ProfileDosenController::class, 'show']);
+        Route::put('', [ProfileDosenController::class, 'update']);
+        Route::delete('', [ProfileDosenController::class, 'destroy']);
+        Route::get('sk', [ProfileDosenSkController::class, 'index']);
+        Route::post('sk', [ProfileDosenSkController::class, 'store']);
+        Route::put('sk/{sk}', [ProfileDosenSkController::class, 'update']);
+        Route::delete('sk/{sk}', [ProfileDosenSkController::class, 'destroy']);
+    });
+
+    Route::prefix('profile/struktural')->group(function () {
+        Route::get('', [ProfileStrukturalController::class, 'show']);
+        Route::put('', [ProfileStrukturalController::class, 'update']);
+        Route::delete('', [ProfileStrukturalController::class, 'destroy']);
+        Route::get('sk', [ProfileStrukturalSkController::class, 'index']);
+        Route::post('sk', [ProfileStrukturalSkController::class, 'store']);
+        Route::put('sk/{sk}', [ProfileStrukturalSkController::class, 'update']);
+        Route::delete('sk/{sk}', [ProfileStrukturalSkController::class, 'destroy']);
+    });
 });

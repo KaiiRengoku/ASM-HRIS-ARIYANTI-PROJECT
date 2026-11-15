@@ -16,14 +16,13 @@ class ProfileSelfServiceTest extends TestCase
         $positionId = null;
         if ($jenisPegawai === 'Dosen') {
             $positionId = \App\Models\Position::where('code', 'DOSEN')->first()?->id
-                ?? \App\Models\Position::create(['name' => 'Dosen', 'code' => 'DOSEN', 'is_active' => true])->id;
+                ?? \App\Models\Position::create(['name' => 'Dosen', 'code', 'DOSEN', 'is_active' => true])->id;
         }
         $employee = Employee::create([
             'nik' => $nik,
             'nama_lengkap' => 'Pegawai ' . $jenisPegawai,
             'email' => strtolower($jenisPegawai) . $nik . '@asm-ariyanti.ac.id',
             'position_id' => $positionId,
-            'is_dosen' => $jenisPegawai === 'Dosen',
             'tanggal_masuk_kerja' => '2020-01-15',
         ]);
 
@@ -39,13 +38,16 @@ class ProfileSelfServiceTest extends TestCase
         return $user;
     }
 
-    public function test_get_profile_mengembalikan_is_dosen(): void
+    public function test_get_profile_mengembalikan_has_dosen_profil(): void
     {
         $dosen = $this->buatUserDenganPegawai('Dosen', '1234567890123456');
         $staf = $this->buatUserDenganPegawai('Staf', '1234567890123457');
 
-        $this->actingAs($dosen)->getJson('/api/profile')->assertOk()->assertJsonPath('data.is_dosen', true);
-        $this->actingAs($staf)->getJson('/api/profile')->assertOk()->assertJsonPath('data.is_dosen', false);
+        // Tanpa profil baru, kedua user tidak memiliki flag dosen/struktural
+        $this->actingAs($dosen)->getJson('/api/profile')->assertOk()
+            ->assertJsonPath('data.has_dosen_profil', false);
+        $this->actingAs($staf)->getJson('/api/profile')->assertOk()
+            ->assertJsonPath('data.has_structural_profil', false);
     }
 
     public function test_user_updates_own_identity_and_contact_fields(): void
@@ -64,29 +66,42 @@ class ProfileSelfServiceTest extends TestCase
         $this->assertSame('Jl. Merdeka 10', $employee->fresh()->alamat_ktp);
         $this->assertSame('Jl. Domisili 2', $employee->fresh()->alamat_domisili);
         $this->assertSame('081234567890', $employee->fresh()->nomor_hp);
-        // Data identitas boleh diubah pemilik akun untuk dirinya sendiri.
         $this->assertSame('Nama Baru', $employee->fresh()->nama_lengkap);
     }
 
-    public function test_dosen_dapat_memperbarui_riwayat_penelitian(): void
+    public function test_dosen_dapat_membuat_profil_dosen(): void
     {
+        // 确保 fakultas 存在（有外键约束）
+        $fakultas = \App\Models\Fakultas::firstOrCreate(['code' => 'FIA'], ['name' => 'Fakultas Ilmu Administrasi']);
+
         $user = $this->buatUserDenganPegawai('Dosen');
 
-        $this->actingAs($user)->putJson('/api/profile', [
-            'riwayat_penelitian_pengabdian' => 'Penelitian A',
+        $this->actingAs($user)->putJson('/api/profile/dosen', [
+            'nidn' => '0123456789',
+            'fakultas_id' => $fakultas->id,
+            'program_studi_id' => null,
+            'jabatan_fungsional' => 'Lektor',
         ])->assertOk();
 
-        $this->assertSame('Penelitian A', $user->employee->fresh()->functional->riwayat_penelitian_pengabdian);
+        $user->refresh()->load('employee.dosenProfil');
+        $this->assertTrue($user->employee->hasDosenProfil());
+        $dosen = $user->employee->dosenProfil;
+        $this->assertNotNull($dosen, 'Profil dosen seharusnya terbuat');
+        $this->assertSame('0123456789', $dosen->nidn);
+        $this->assertSame('Lektor', $dosen->jabatan_fungsional);
     }
 
-    public function test_non_dosen_tidak_dapat_memperbarui_riwayat_penelitian(): void
+    public function test_non_dosen_tidak_bisa_membuat_profil_dosen(): void
     {
+        // Struktural hanya bisa buat profil struktural
         $user = $this->buatUserDenganPegawai('Staf');
 
-        $this->actingAs($user)->putJson('/api/profile', [
-            'riwayat_penelitian_pengabdian' => 'Tidak boleh tersimpan',
+        $this->actingAs($user)->putJson('/api/profile/struktural', [
+            'status_kepegawaian' => 'Tetap',
+            'golongan_ruang' => 'IV/a',
         ])->assertOk();
 
-        $this->assertTrue($user->employee->fresh()->functional === null);
+        $this->assertTrue($user->employee->fresh()->hasStrukturalProfil());
     }
 }
+

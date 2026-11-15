@@ -62,4 +62,14 @@ class User extends Authenticatable
     {
         return $this->roles()->where('code', $role)->exists();
     }
+
+    public function hasDosenProfil(): bool
+    {
+        return $this->employee?->hasDosenProfil() ?? false;
+    }
+
+    public function hasStrukturalProfil(): bool
+    {
+        return $this->employee?->hasStrukturalProfil() ?? false;
+    }
 }
