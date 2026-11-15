@@ -15,11 +15,8 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileEducationController;
-use App\Http\Controllers\ProfileFunctionalController;
 use App\Http\Controllers\ProfileTeachingAssignmentController;
-use App\Http\Controllers\ProfileSkRecordController;
 use App\Http\Controllers\ProfileCertificationController;
-use App\Http\Controllers\ProfilePositionHistoryController;
 use App\Http\Controllers\ProfileDosenController;
 use App\Http\Controllers\ProfileStrukturalController;
 use App\Http\Controllers\ProfileDosenSkController;
@@ -156,24 +153,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/password', [ProfileController::class, 'updatePassword']);
     Route::get('/profile/education', [ProfileEducationController::class, 'show']);
     Route::put('/profile/education', [ProfileEducationController::class, 'update']);
-    Route::get('/profile/functional', [ProfileFunctionalController::class, 'show']);
-    Route::put('/profile/functional', [ProfileFunctionalController::class, 'update']);
     Route::get('/profile/teaching-assignments', [ProfileTeachingAssignmentController::class, 'index']);
     Route::post('/profile/teaching-assignments', [ProfileTeachingAssignmentController::class, 'store']);
     Route::put('/profile/teaching-assignments/{teachingAssignment}', [ProfileTeachingAssignmentController::class, 'update']);
     Route::delete('/profile/teaching-assignments/{teachingAssignment}', [ProfileTeachingAssignmentController::class, 'destroy']);
-    Route::get('/profile/position-histories', [ProfilePositionHistoryController::class, 'index']);
-    Route::post('/profile/position-histories', [ProfilePositionHistoryController::class, 'store']);
-    Route::put('/profile/position-histories/{positionHistory}', [ProfilePositionHistoryController::class, 'update']);
-    Route::delete('/profile/position-histories/{positionHistory}', [ProfilePositionHistoryController::class, 'destroy']);
     Route::get('/profile/certifications', [ProfileCertificationController::class, 'index']);
     Route::post('/profile/certifications', [ProfileCertificationController::class, 'store']);
     Route::put('/profile/certifications/{certification}', [ProfileCertificationController::class, 'update']);
     Route::delete('/profile/certifications/{certification}', [ProfileCertificationController::class, 'destroy']);
-    Route::get('/profile/sk-records', [ProfileSkRecordController::class, 'index']);
-    Route::post('/profile/sk-records', [ProfileSkRecordController::class, 'store']);
-    Route::put('/profile/sk-records/{skRecord}', [ProfileSkRecordController::class, 'update']);
-    Route::delete('/profile/sk-records/{skRecord}', [ProfileSkRecordController::class, 'destroy']);
 
     // Two-profile system (Dosen & Struktural)
     Route::prefix('profile/dosen')->group(function () {
