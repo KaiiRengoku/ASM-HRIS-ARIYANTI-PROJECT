@@ -46,6 +46,7 @@ class ProfileStrukturalSkController extends Controller
         $struktural = $employee->strukturalProfil ?? abort(404, 'Pegawai belum memiliki profil struktural.');
 
         $validated = $request->validate($this->rules());
+        $this->ensureDocumentBelongsTo($employee, $validated['document_id'] ?? null);
         $record = $struktural->skRecords()->create($validated);
         return response()->json(['success' => true, 'data' => $record->fresh()->load('document')]);
     }
@@ -56,8 +57,17 @@ class ProfileStrukturalSkController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
         }
         $validated = $request->validate($this->rules());
+        $this->ensureDocumentBelongsTo($sk->profilsStruktural->employee, $validated['document_id'] ?? null);
         $sk->update($validated);
         return response()->json(['success' => true, 'data' => $sk->fresh()->load('document')]);
+    }
+
+    private function ensureDocumentBelongsTo(\App\Models\Employee $employee, ?int $documentId): void
+    {
+        if ($documentId === null) {
+            return;
+        }
+        abort_if(!$employee->documents()->find($documentId), 422, 'Dokumen harus milik pegawai yang sama.');
     }
 
     public function destroy(Request $request, ProfilStrukturalSk $sk)
