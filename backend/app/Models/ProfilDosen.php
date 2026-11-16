@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ProfilDosen extends Model
 {
     protected $table = 'profils_dosen';
-    protected $guarded = [];
+    protected $guarded = ['id'];
 
     protected $casts = [
         'tmt_jabatan_fungsional' => 'date',
@@ -30,6 +30,6 @@ class ProfilDosen extends Model
 
     public function skRecords()
     {
-        return $this->hasMany(ProfilDosenSk::class);
+        return $this->hasMany(ProfilDosenSk::class, 'profils_dosen_id');
     }
 }

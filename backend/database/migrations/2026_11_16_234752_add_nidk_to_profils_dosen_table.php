@@ -11,9 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('sk_tables', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+        Schema::table('profils_dosen', function (Blueprint $table) {
+            $table->string('nidk', 20)->nullable()->unique()->after('nidn');
         });
     }
 
@@ -22,6 +21,9 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('sk_tables');
+        Schema::table('profils_dosen', function (Blueprint $table) {
+            $table->dropUnique(['nidk']);
+            $table->dropColumn('nidk');
+        });
     }
 };

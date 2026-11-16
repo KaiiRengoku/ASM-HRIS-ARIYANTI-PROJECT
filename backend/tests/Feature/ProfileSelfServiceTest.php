@@ -24,6 +24,7 @@ class ProfileSelfServiceTest extends TestCase
             'email' => strtolower($jenisPegawai) . $nik . '@asm-ariyanti.ac.id',
             'position_id' => $positionId,
             'tanggal_masuk_kerja' => '2020-01-15',
+            'is_dosen' => $jenisPegawai === 'Dosen',
         ]);
 
         $user = User::create([

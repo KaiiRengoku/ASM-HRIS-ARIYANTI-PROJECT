@@ -10,13 +10,14 @@ class ProfileEducationController extends Controller
     public function show(Request $request)
     {
         $employee = $request->user()->employee ?? abort(404, 'Akun ini tidak terhubung ke data pegawai.');
+        $employee->loadMissing('strukturalProfil');
         $byJenjang = $employee->educations()->get()->keyBy('jenjang');
 
         return response()->json(['success' => true, 'data' => [
             'S1' => $byJenjang->get('S1'),
             'S2' => $byJenjang->get('S2'),
             'S3' => $byJenjang->get('S3'),
-            'sertifikasi' => $employee->functional?->sertifikasi,
+            'sertifikasi' => $employee->strukturalProfil?->sertifikasi,
         ]]);
     }
 
@@ -48,7 +49,7 @@ class ProfileEducationController extends Controller
             }
 
             if (array_key_exists('sertifikasi', $validated)) {
-                $employee->functional()->updateOrCreate(
+                $employee->strukturalProfil()->updateOrCreate(
                     ['employee_id' => $employee->id],
                     ['sertifikasi' => $validated['sertifikasi']]
                 );

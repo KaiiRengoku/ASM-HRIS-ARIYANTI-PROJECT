@@ -20,6 +20,6 @@ class ProfilStruktural extends Model
 
     public function skRecords()
     {
-        return $this->hasMany(ProfilStrukturalSk::class);
+        return $this->hasMany(ProfilStrukturalSk::class, 'profils_struktural_id');
     }
 }

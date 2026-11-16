@@ -25,6 +25,12 @@ class ProfileDosenController extends Controller
     public function show(Request $request)
     {
         $employee = $this->resolveEmployee($request);
+
+        // Guard: non-dosen non-HRD tidak boleh melihat profil dosen
+        if (!$request->user()->hasRole('HRD') && !$employee->is_dosen) {
+            return response()->json(['success' => false, 'message' => 'Pegawai ini bukan dosen.'], 403);
+        }
+
         $profil = $employee->dosenProfil;
 
         return response()->json(['success' => true, 'data' => $profil?->load(['fakultas', 'programStudi'])]);
@@ -33,8 +39,15 @@ class ProfileDosenController extends Controller
     public function update(Request $request)
     {
         $employee = $this->resolveEmployee($request);
+
+        // Guard: non-dosen non-HRD tidak boleh membuat profil dosen
+        if (!$request->user()->hasRole('HRD') && !$employee->is_dosen) {
+            return response()->json(['success' => false, 'message' => 'Hanya pegawai berstatus dosen atau HRD yang dapat mengelola profil dosen.'], 403);
+        }
+
         $validated = $request->validate([
             'nidn' => 'nullable|string|max:20|unique:profils_dosen,nidn,' . ($employee->dosenProfil?->id ?? 0) . ',id',
+            'nidk' => 'nullable|string|max:20|unique:profils_dosen,nidk,' . ($employee->dosenProfil?->id ?? 0) . ',id',
             'fakultas_id' => 'nullable|exists:fakultas,id',
             'program_studi_id' => 'nullable|exists:program_studi,id',
             'jabatan_fungsional' => 'nullable|in:Asisten Ahli,Lektor,Lektor Kepala,Guru Besar',
@@ -54,6 +67,12 @@ class ProfileDosenController extends Controller
     public function destroy(Request $request)
     {
         $employee = $this->resolveEmployee($request);
+
+        // Guard: non-dosen non-HRD tidak boleh hapus profil dosen
+        if (!$request->user()->hasRole('HRD') && !$employee->is_dosen) {
+            return response()->json(['success' => false, 'message' => 'Pegawai ini bukan dosen.'], 403);
+        }
+
         $profil = $employee->dosenProfil;
         if (!$profil) {
             return response()->json(['success' => false, 'message' => 'Profil dosen tidak ditemukan.'], 404);

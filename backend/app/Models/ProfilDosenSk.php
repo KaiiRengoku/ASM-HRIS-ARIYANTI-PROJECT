@@ -18,7 +18,7 @@ class ProfilDosenSk extends Model
 
     public function profilDosen()
     {
-        return $this->belongsTo(ProfilDosen::class);
+        return $this->belongsTo(ProfilDosen::class, 'profils_dosen_id');
     }
 
     public function document()

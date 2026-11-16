@@ -33,7 +33,7 @@ interface EducationData { S1?: EducationRow | null; S2?: EducationRow | null; S3
 interface Fakultas { id: number; name: string }
 interface ProgramStudi { id: number; name: string }
 interface DosenProfil {
-    id: number; nidn: string; fakultas?: Fakultas | null; program_studi?: ProgramStudi | null;
+    id: number; nidn?: string | null; nidk?: string | null; fakultas?: Fakultas | null; program_studi?: ProgramStudi | null;
     jabatan_fungsional?: string | null; tmt_jabatan_fungsional?: string | null;
     bidang_keahlian?: string | null; unit_kerja?: string | null;
 }
@@ -99,6 +99,7 @@ const pendidikanSchema = z.object({ S1: jenjangSchema, S2: jenjangSchema, S3: je
 type PendidikanForm = z.infer<typeof pendidikanSchema>;
 const dosenSchema = z.object({
     nidn: z.string().regex(/^[0-9]{10}$/, 'NIDN harus tepat 10 digit angka.').or(z.literal('')).optional(),
+    nidk: z.string().max(20).optional(),
     fakultas_id: z.string().optional(), program_studi_id: z.string().optional(),
     jabatan_fungsional: z.string().optional(), tmt_jabatan_fungsional: z.string().optional(),
     bidang_keahlian: z.string().optional(), unit_kerja: z.string().optional(),
@@ -145,7 +146,7 @@ export default function ProfilePage() {
     useEffect(() => { if (employee) { kontakForm.reset({ alamat_ktp: employee.alamat_ktp ?? '', alamat_domisili: employee.alamat_domisili ?? '', nomor_hp: employee.nomor_hp ?? '' }); } }, [employee, kontakForm]);
     useEffect(() => { if (employee) { identitasForm.reset({ nama_lengkap: employee.nama_lengkap ?? '', nip: employee.nip ?? '', tempat_lahir: employee.tempat_lahir ?? '', tanggal_lahir: employee.tanggal_lahir ? String(employee.tanggal_lahir).slice(0, 10) : '', jenis_kelamin: employee.jenis_kelamin ?? '', agama: employee.agama ?? '', status_pernikahan: employee.status_pernikahan ?? '' }); } }, [employee, identitasForm]);
     useEffect(() => { if (education) { pendidikanForm.reset({ S1: { nama_pt: education.S1?.nama_pt ?? '', jurusan: education.S1?.jurusan ?? '', tahun_masuk: toStr(education.S1?.tahun_masuk), tahun_lulus: toStr(education.S1?.tahun_lulus) }, S2: { nama_pt: education.S2?.nama_pt ?? '', jurusan: education.S2?.jurusan ?? '', tahun_masuk: toStr(education.S2?.tahun_masuk), tahun_lulus: toStr(education.S2?.tahun_lulus) }, S3: { nama_pt: education.S3?.nama_pt ?? '', jurusan: education.S3?.jurusan ?? '', tahun_masuk: toStr(education.S3?.tahun_masuk), tahun_lulus: toStr(education.S3?.tahun_lulus) } }); } }, [education, pendidikanForm]);
-    useEffect(() => { if (dosenProfil) { dosenForm.reset({ nidn: dosenProfil.nidn ?? '', fakultas_id: dosenProfil.fakultas?.id ? String(dosenProfil.fakultas.id) : '', program_studi_id: dosenProfil.program_studi?.id ? String(dosenProfil.program_studi.id) : '', jabatan_fungsional: dosenProfil.jabatan_fungsional ?? '', tmt_jabatan_fungsional: dosenProfil.tmt_jabatan_fungsional ? String(dosenProfil.tmt_jabatan_fungsional).slice(0, 10) : '', bidang_keahlian: dosenProfil.bidang_keahlian ?? '', unit_kerja: dosenProfil.unit_kerja ?? '' }); } }, [dosenProfil, dosenForm]);
+    useEffect(() => { if (dosenProfil) { dosenForm.reset({ nidn: dosenProfil.nidn ?? '', nidk: dosenProfil.nidk ?? '', fakultas_id: dosenProfil.fakultas?.id ? String(dosenProfil.fakultas.id) : '', program_studi_id: dosenProfil.program_studi?.id ? String(dosenProfil.program_studi.id) : '', jabatan_fungsional: dosenProfil.jabatan_fungsional ?? '', tmt_jabatan_fungsional: dosenProfil.tmt_jabatan_fungsional ? String(dosenProfil.tmt_jabatan_fungsional).slice(0, 10) : '', bidang_keahlian: dosenProfil.bidang_keahlian ?? '', unit_kerja: dosenProfil.unit_kerja ?? '' }); } }, [dosenProfil, dosenForm]);
     useEffect(() => { if (strukturalProfil) { strukturalForm.reset({ status_kepegawaian: strukturalProfil.status_kepegawaian ?? '', golongan_ruang: strukturalProfil.golongan_ruang ?? '', tmt_pangkat: strukturalProfil.tmt_pangkat ? String(strukturalProfil.tmt_pangkat).slice(0, 10) : '', sertifikasi: strukturalProfil.sertifikasi ?? '' }); } }, [strukturalProfil, strukturalForm]);
 
     const exitEdit = () => setEditing(false);
@@ -174,9 +175,11 @@ export default function ProfilePage() {
     if (isLoading) return <div className="p-6">Memuat profil...</div>;
     if (!profile) return <div className="p-6 text-destructive">Gagal memuat data.</div>;
 
-    const tabs = ['pribadi', 'pendidikan', 'sertifikat'];
-    if (isDosen) tabs.push('dosen', 'matkul');
-    if (isStruktural) tabs.push('struktural');
+    // Dua tab tetap: Profil Dosen + Profil Struktural, muncul untuk semua role.
+    // Data diri, pendidikan, dan sertifikat selalu ada di kedua tab.
+    // Tab Dosen: NIDN, NIDK, jabatan fungsional, fakultas, prodi, SK dosen, matkul.
+    // Tab Struktural: status kepegawaian, pangkat, golongan ruang, SK jabatan.
+    const tabs = ['dosen', 'struktural'];
 
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -192,10 +195,9 @@ export default function ProfilePage() {
             <Tabs defaultValue={tabs[0]}>
                 <TabsList className="flex-wrap">
                     {tabs.map(t => (
-                        <TabsTrigger key={t} value={t}>{
-                            t === 'pribadi' ? 'Data Diri' : t === 'dosen' ? 'Profil Dosen' : t === 'struktural' ? 'Profil Struktural'
-                            : t === 'matkul' ? 'Mata Kuliah' : t === 'pendidikan' ? 'Pendidikan' : 'Sertifikat'
-                        }</TabsTrigger>
+                        <TabsTrigger key={t} value={t}>
+                            {t === 'dosen' ? 'Profil Dosen' : 'Profil Struktural'}
+                        </TabsTrigger>
                     ))}
                 </TabsList>
 
@@ -271,14 +273,25 @@ export default function ProfilePage() {
                     </Card>
                 </TabsContent>
 
-                {/* Profil Dosen */}
-                {isDosen && <TabsContent value="dosen" className="space-y-6">
+                {/* Profil Dosen — selalu tampil */}
+                <TabsContent value="dosen" className="space-y-6">
+                    {!dosenProfil && !editing && (
+                        <Card>
+                            <CardContent className="py-8 text-center space-y-2">
+                                <p className="text-3xl">★</p>
+                                <p className="font-semibold">Profil Dosen Belum Diisi</p>
+                                <p className="text-sm text-muted-foreground">Klik "Ubah Profil" lalu tab Dosen untuk mengisi NIDN, jabatan fungsional, dan riwayat SK.</p>
+                            </CardContent>
+                        </Card>
+                    )}
+                    {dosenProfil && (<>
                     <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 mr-2">Fungsional</span>Profil Dosen</CardTitle></CardHeader>
                         <CardContent>
                             {editing ? (
                                 <form onSubmit={dosenForm.handleSubmit(onDosen)} className="space-y-4">
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         <div><Label>NIDN</Label><Input {...dosenForm.register('nidn')} /></div>
+                                        <div><Label>NIDK</Label><Input {...dosenForm.register('nidk')} placeholder="Opsional" /></div>
                                         <div><Label>Jabatan Fungsional</Label><Select value={dosenForm.watch('jabatan_fungsional') ?? ''} onValueChange={v => dosenForm.setValue('jabatan_fungsional', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Asisten Ahli">Asisten Ahli</SelectItem><SelectItem value="Lektor">Lektor</SelectItem><SelectItem value="Lektor Kepala">Lektor Kepala</SelectItem><SelectItem value="Guru Besar">Guru Besar</SelectItem></SelectContent></Select></div>
                                         <div><Label>TMT Jabatan Fungsional</Label><Input type="date" {...dosenForm.register('tmt_jabatan_fungsional')} /></div>
                                         <div><Label>Bidang Keahlian</Label><Input {...dosenForm.register('bidang_keahlian')} /></div>
@@ -288,9 +301,10 @@ export default function ProfilePage() {
                                     </div>
                                     <Button type="submit">Simpan</Button>
                                 </form>
-                            ) : dosenProfil ? (
+                            ) : (
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <Row label="NIDN" value={dosenProfil.nidn} />
+                                    <Row label="NIDK" value={dosenProfil.nidk} />
                                     <Row label="Jabatan Fungsional" value={dosenProfil.jabatan_fungsional} />
                                     <Row label="TMT Jabatan Fungsional" value={dosenProfil.tmt_jabatan_fungsional} />
                                     <Row label="Bidang Keahlian" value={dosenProfil.bidang_keahlian} />
@@ -298,7 +312,7 @@ export default function ProfilePage() {
                                     <Row label="Program Studi" value={dosenProfil.program_studi?.name} />
                                     <Row label="Unit Kerja" value={dosenProfil.unit_kerja} />
                                 </div>
-                            ) : <p className="text-sm text-muted-foreground">Belum ada profil dosen.</p>}
+                            )}
                         </CardContent>
                     </Card>
                     <Card><CardHeader><CardTitle>Riwayat SK Dosen</CardTitle></CardHeader>
@@ -337,10 +351,21 @@ export default function ProfilePage() {
                             )}
                         </CardContent>
                     </Card>
-                </TabsContent>}
+                    </>)}
+                </TabsContent>
 
-                {/* Profil Struktural */}
-                {isStruktural && <TabsContent value="struktural" className="space-y-6">
+                {/* Profil Struktural — selalu tampil */}
+                <TabsContent value="struktural" className="space-y-6">
+                    {!strukturalProfil && !editing && (
+                        <Card>
+                            <CardContent className="py-8 text-center space-y-2">
+                                <p className="text-3xl">▲</p>
+                                <p className="font-semibold">Profil Struktural Belum Diisi</p>
+                                <p className="text-sm text-muted-foreground">Klik "Ubah Profil" lalu tab Struktural untuk mengisi data jabatan.</p>
+                            </CardContent>
+                        </Card>
+                    )}
+                    {strukturalProfil && (<>
                     <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-700 mr-2">Struktural</span>Profil Struktural</CardTitle></CardHeader>
                         <CardContent>
                             {editing ? (
@@ -404,9 +429,10 @@ export default function ProfilePage() {
                             )}
                         </CardContent>
                     </Card>
-                </TabsContent>}
+                    </>)}
+                </TabsContent>
 
-                {/* Mata Kuliah */}
+                {/* Mata Kuliah — hanya untuk dosen */}
                 {isDosen && <TabsContent value="matkul" className="space-y-6">
                     <Card><CardHeader><CardTitle>Mata Kuliah</CardTitle></CardHeader>
                         <CardContent className="space-y-3">

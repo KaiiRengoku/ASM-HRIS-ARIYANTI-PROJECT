@@ -100,6 +100,11 @@ class DocumentController extends Controller
             'created_at' => now(),
         ]);
 
+        // ponytail: sync foto_path ke employees hanya untuk tipe Foto.
+        if ($doc->document_type === 'Foto') {
+            $doc->employee()->update(['foto_path' => $doc->storage_path]);
+        }
+
         return response()->json(['success' => true, 'data' => $doc]);
     }
 
