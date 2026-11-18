@@ -30,6 +30,7 @@ class ProfileStrukturalController extends Controller
             'golongan_ruang' => 'nullable|string|max:50',
             'tmt_pangkat' => 'nullable|date',
             'sertifikasi' => 'nullable|string',
+            'unit_kerja' => 'nullable|string|max:150',
         ]);
 
         $data = array_filter($validated, fn ($v) => $v !== null && $v !== '');

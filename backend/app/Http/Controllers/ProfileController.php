@@ -52,6 +52,7 @@ class ProfileController extends Controller
             'alamat_ktp' => 'nullable|string',
             'alamat_domisili' => 'nullable|string',
             'nomor_hp' => 'nullable|string|max:25',
+            'tanggal_masuk_kerja' => 'nullable|date',
         ]);
 
         $employee->update(Arr::except($validated, ['riwayat_penelitian_pengabdian']));

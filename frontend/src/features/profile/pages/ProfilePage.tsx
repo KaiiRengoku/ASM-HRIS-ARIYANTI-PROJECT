@@ -40,6 +40,7 @@ interface DosenProfil {
 interface StrukturalProfil {
     id: number; status_kepegawaian?: string | null; pangkat?: string | null;
     golongan_ruang?: string | null; tmt_pangkat?: string | null; sertifikasi?: string | null;
+    unit_kerja?: string | null;
 }
 interface CertificationItem {
     id: number; category: 'SERTIFIKAT' | 'PELATIHAN' | 'SEMINAR' | 'NONFORMAL';
@@ -90,6 +91,7 @@ const identitasSchema = z.object({
     tempat_lahir: z.string().max(100).optional(), tanggal_lahir: z.string().optional(),
     jenis_kelamin: z.string().optional(), agama: z.string().max(30).optional(),
     status_pernikahan: z.string().optional(),
+    tanggal_masuk_kerja: z.string().optional(),
 });
 type IdentitasForm = z.infer<typeof identitasSchema>;
 const kontakSchema = z.object({ alamat_ktp: z.string().optional(), alamat_domisili: z.string().optional(), nomor_hp: z.string().optional() });
@@ -105,7 +107,7 @@ const dosenSchema = z.object({
     bidang_keahlian: z.string().optional(), unit_kerja: z.string().optional(),
 });
 type DosenForm = z.infer<typeof dosenSchema>;
-const strukturalSchema = z.object({ status_kepegawaian: z.string().optional(), golongan_ruang: z.string().optional(), tmt_pangkat: z.string().optional(), sertifikasi: z.string().optional() });
+const strukturalSchema = z.object({ status_kepegawaian: z.string().optional(), golongan_ruang: z.string().optional(), tmt_pangkat: z.string().optional(), sertifikasi: z.string().optional(), unit_kerja: z.string().optional() });
 type StrukturalForm = z.infer<typeof strukturalSchema>;
 
 function Row({ label, value }: { label: string; value?: string | number | null }) {
@@ -155,10 +157,10 @@ export default function ProfilePage() {
     const strukturalForm = useForm<StrukturalForm>({ resolver: zodResolver(strukturalSchema) });
 
     useEffect(() => { if (employee) { kontakForm.reset({ alamat_ktp: employee.alamat_ktp ?? '', alamat_domisili: employee.alamat_domisili ?? '', nomor_hp: employee.nomor_hp ?? '' }); } }, [employee, kontakForm]);
-    useEffect(() => { if (employee) { identitasForm.reset({ nama_lengkap: employee.nama_lengkap ?? '', nip: employee.nip ?? '', tempat_lahir: employee.tempat_lahir ?? '', tanggal_lahir: employee.tanggal_lahir ? String(employee.tanggal_lahir).slice(0, 10) : '', jenis_kelamin: employee.jenis_kelamin ?? '', agama: employee.agama ?? '', status_pernikahan: employee.status_pernikahan ?? '' }); } }, [employee, identitasForm]);
+    useEffect(() => { if (employee) { identitasForm.reset({ nama_lengkap: employee.nama_lengkap ?? '', nip: employee.nip ?? '', tempat_lahir: employee.tempat_lahir ?? '', tanggal_lahir: employee.tanggal_lahir ? String(employee.tanggal_lahir).slice(0, 10) : '', jenis_kelamin: employee.jenis_kelamin ?? '', agama: employee.agama ?? '', status_pernikahan: employee.status_pernikahan ?? '', tanggal_masuk_kerja: employee.tanggal_masuk_kerja ? String(employee.tanggal_masuk_kerja).slice(0, 10) : '' }); } }, [employee, identitasForm]);
     useEffect(() => { if (education) { pendidikanForm.reset({ S1: { nama_pt: education.S1?.nama_pt ?? '', jurusan: education.S1?.jurusan ?? '', tahun_masuk: toStr(education.S1?.tahun_masuk), tahun_lulus: toStr(education.S1?.tahun_lulus) }, S2: { nama_pt: education.S2?.nama_pt ?? '', jurusan: education.S2?.jurusan ?? '', tahun_masuk: toStr(education.S2?.tahun_masuk), tahun_lulus: toStr(education.S2?.tahun_lulus) }, S3: { nama_pt: education.S3?.nama_pt ?? '', jurusan: education.S3?.jurusan ?? '', tahun_masuk: toStr(education.S3?.tahun_masuk), tahun_lulus: toStr(education.S3?.tahun_lulus) } }); } }, [education, pendidikanForm]);
     useEffect(() => { if (dosenProfil) { dosenForm.reset({ nidn: dosenProfil.nidn ?? '', nidk: dosenProfil.nidk ?? '', fakultas_id: dosenProfil.fakultas?.id ? String(dosenProfil.fakultas.id) : '', program_studi_id: dosenProfil.program_studi?.id ? String(dosenProfil.program_studi.id) : '', jabatan_fungsional: dosenProfil.jabatan_fungsional ?? '', tmt_jabatan_fungsional: dosenProfil.tmt_jabatan_fungsional ? String(dosenProfil.tmt_jabatan_fungsional).slice(0, 10) : '', bidang_keahlian: dosenProfil.bidang_keahlian ?? '', unit_kerja: dosenProfil.unit_kerja ?? '' }); } }, [dosenProfil, dosenForm]);
-    useEffect(() => { if (strukturalProfil) { strukturalForm.reset({ status_kepegawaian: strukturalProfil.status_kepegawaian ?? '', golongan_ruang: strukturalProfil.golongan_ruang ?? '', tmt_pangkat: strukturalProfil.tmt_pangkat ? String(strukturalProfil.tmt_pangkat).slice(0, 10) : '', sertifikasi: strukturalProfil.sertifikasi ?? '' }); } }, [strukturalProfil, strukturalForm]);
+    useEffect(() => { if (strukturalProfil) { strukturalForm.reset({ status_kepegawaian: strukturalProfil.status_kepegawaian ?? '', golongan_ruang: strukturalProfil.golongan_ruang ?? '', tmt_pangkat: strukturalProfil.tmt_pangkat ? String(strukturalProfil.tmt_pangkat).slice(0, 10) : '', sertifikasi: strukturalProfil.sertifikasi ?? '', unit_kerja: strukturalProfil.unit_kerja ?? '' }); } }, [strukturalProfil, strukturalForm]);
 
     const exitEdit = () => setEditing(false);
 
@@ -258,6 +260,7 @@ export default function ProfilePage() {
                                     <div><Label>Jenis Kelamin</Label><Select value={identitasForm.watch('jenis_kelamin') ?? ''} onValueChange={v => identitasForm.setValue('jenis_kelamin', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="L">Laki-laki</SelectItem><SelectItem value="P">Perempuan</SelectItem></SelectContent></Select></div>
                                     <div><Label>Agama</Label><Input {...identitasForm.register('agama')} /></div>
                                     <div><Label>Status Pernikahan</Label><Select value={identitasForm.watch('status_pernikahan') ?? ''} onValueChange={v => identitasForm.setValue('status_pernikahan', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Kawin">Kawin</SelectItem><SelectItem value="Belum Kawin">Belum Kawin</SelectItem><SelectItem value="Cerai">Cerai</SelectItem></SelectContent></Select></div>
+                                    <div><Label>Tanggal Mulai Bekerja</Label><Input type="date" {...identitasForm.register('tanggal_masuk_kerja')} /></div>
                                 </div>
                                 <Button type="submit">Simpan</Button>
                             </form>
@@ -269,6 +272,7 @@ export default function ProfilePage() {
                                 <Row label="Jenis Kelamin" value={employee?.jenis_kelamin === 'L' ? 'Laki-laki' : employee?.jenis_kelamin === 'P' ? 'Perempuan' : employee?.jenis_kelamin} />
                                 <Row label="Agama" value={employee?.agama} />
                                 <Row label="Status Pernikahan" value={employee?.status_pernikahan} />
+                                <Row label="Tanggal Mulai Bekerja" value={employee?.tanggal_masuk_kerja} />
                             </div>
                         )}
                     </CardContent>
@@ -522,6 +526,7 @@ export default function ProfilePage() {
                                         <div><Label>Pangkat (otomatis)</Label><Input value={pangkatDariRole(profile?.roles)} readOnly disabled className="bg-muted text-muted-foreground" /></div>
                                         <div><Label>Golongan Ruang</Label><Input {...strukturalForm.register('golongan_ruang')} /></div>
                                         <div><Label>TMT Pangkat</Label><Input type="date" {...strukturalForm.register('tmt_pangkat')} /></div>
+                                        <div><Label>Unit / Bagian</Label><Input {...strukturalForm.register('unit_kerja')} /></div>
                                         <div className="col-span-2"><Label>Sertifikasi</Label><Input {...strukturalForm.register('sertifikasi')} /></div>
                                     </div>
                                     <Button type="submit">Simpan</Button>
@@ -532,6 +537,7 @@ export default function ProfilePage() {
                                     <Row label="Pangkat" value={pangkatDariRole(profile?.roles)} />
                                     <Row label="Golongan Ruang" value={strukturalProfil.golongan_ruang} />
                                     <Row label="TMT Pangkat" value={strukturalProfil.tmt_pangkat} />
+                                    <Row label="Unit / Bagian" value={strukturalProfil.unit_kerja} />
                                     <Row label="Sertifikasi" value={strukturalProfil.sertifikasi} />
                                 </div>
                             )}
