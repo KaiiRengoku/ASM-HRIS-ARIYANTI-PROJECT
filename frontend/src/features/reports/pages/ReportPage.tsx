@@ -21,6 +21,8 @@ export default function ReportPage() {
     const [recapYear, setRecapYear] = useState(String(new Date().getFullYear()));
     const [recapScope, setRecapScope] = useState('all');
     const [recapUnit, setRecapUnit] = useState('');
+    const [biodataEmployeeId, setBiodataEmployeeId] = useState('');
+    const [biodataDetail, setBiodataDetail] = useState<'lite' | 'full'>('full');
     const { hasPermission, hasRole } = useAuthStore();
     const canExportEmployees = hasPermission('employee.export');
     const canExportLeaves = hasPermission('leave.export');
@@ -113,6 +115,31 @@ const downloadBlob = async (url: string, filename: string) => {
     }
 };
 
+const downloadBiodata = async () => {
+    if (!biodataEmployeeId) {
+        toast({ title: 'Pilih Pegawai', description: 'Isi ID Pegawai terlebih dahulu.', variant: 'destructive' });
+        return;
+    }
+    const detail = biodataDetail;
+    try {
+        const res = await api.get(`/reports/biodata-pdf/${biodataEmployeeId}`, {
+            params: { detail },
+            responseType: 'blob',
+        });
+        const url = window.URL.createObjectURL(new Blob([res.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `biodata_${detail}_${biodataEmployeeId}.pdf`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+        toast({ title: 'Berhasil', description: `Biodata (${detail}) diunduh.` });
+    } catch {
+        toast({ title: 'Gagal', description: 'Terjadi kesalahan.', variant: 'destructive' });
+    }
+};
+
     return (
         <div className="space-y-6">
             <h1 className="text-2xl font-bold">Laporan</h1>
@@ -127,6 +154,42 @@ const downloadBlob = async (url: string, filename: string) => {
                         <Button onClick={exportEmployees}>CSV</Button>
                         <Button variant="outline" onClick={() => downloadBlob('/reports/employees/pdf', `pegawai_${new Date().toISOString().slice(0,10)}.pdf`)}>PDF</Button>
                     </div>
+                </CardContent>
+            </Card>
+            )}
+            {canExportEmployees && (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Ekspor Biodata Pegawai (per pegawai)</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex flex-wrap gap-3 items-end">
+                        <div className="space-y-2">
+                            <Label>ID Pegawai</Label>
+                            <Input
+                                value={biodataEmployeeId}
+                                onChange={(e) => setBiodataEmployeeId(e.target.value)}
+                                placeholder="Isi ID pegawai"
+                                inputMode="numeric"
+                                className="w-40"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Versi</Label>
+                            <Select value={biodataDetail} onValueChange={(v) => setBiodataDetail(v as 'lite' | 'full')}>
+                                <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="lite">Lite (ringkas)</SelectItem>
+                                    <SelectItem value="full">Full (lengkap)</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <Button onClick={downloadBiodata}>Unduh PDF</Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                        <strong>Lite:</strong> data pribadi + kontak + jabatan.
+                        <strong> Full:</strong> pendidikan, riwayat jabatan, SK dosen/jabatan, sertifikat, mata kuliah, penelitian, pernyataan.
+                    </p>
                 </CardContent>
             </Card>
             )}
