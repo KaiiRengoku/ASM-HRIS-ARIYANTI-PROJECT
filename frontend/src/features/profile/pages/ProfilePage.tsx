@@ -61,7 +61,6 @@ interface TeachingAssignment {
     sks?: number | null; semester?: string | null; program_studi?: string | null; kelas?: string | null;
 }
 
-const BLOCKED_CATEGORIES: CertificationItem['category'][] = ['PELATIHAN', 'SEMINAR'];
 const PANGKAT_BY_ROLE: Record<string, string> = {
     DIREKTUR: 'Pembina', PD_I: 'Penata Tk.I', PD_II: 'Penata Tk.I', PD_III: 'Penata Tk.I',
     KABAG: 'Penata', HRD: 'Penata Muda Tk.I', DOSEN: 'Penata Muda', PEGAWAI: 'Pengatur',
@@ -74,6 +73,7 @@ function pangkatDariRole(roles?: Role[] | null): string {
 }
 const SK_JENIS_LABELS: Record<SkDosenItem['jenis_sk'], string> = { JABATAN_FUNGSIONAL: 'SK Jabatan Fungsional', ANGKA_KREDIT_PAK: 'SK Angka Kredit (PAK)' };
 const CERT_CATEGORY_LABELS: Record<CertificationItem['category'], string> = { SERTIFIKAT: 'Sertifikat', PELATIHAN: 'Pelatihan', SEMINAR: 'Seminar', NONFORMAL: 'Non-Formal' };
+
 function hitungMasaKerja(tanggalMasuk?: string | null): string {
     if (!tanggalMasuk) return '-';
     const start = new Date(tanggalMasuk); const now = new Date();
@@ -112,11 +112,23 @@ function Row({ label, value }: { label: string; value?: string | number | null }
     return (<div><p className="text-sm text-muted-foreground">{label}</p><p className="font-medium">{value ?? '-'}</p></div>);
 }
 
+function EmptyState({ icon, title, hint }: { icon: string; title: string; hint: string }) {
+    return (
+        <Card>
+            <CardContent className="py-8 text-center space-y-2">
+                <p className="text-3xl">{icon}</p>
+                <p className="font-semibold">{title}</p>
+                <p className="text-sm text-muted-foreground">{hint}</p>
+            </CardContent>
+        </Card>
+    );
+}
+
 export default function ProfilePage() {
     const queryClient = useQueryClient();
     const [editing, setEditing] = useState(false);
     const [jabatanUtama, setJabatanUtama] = useState<string | null>(null);
-    const [certCategory, setCertCategory] = useState<'SERTIFIKAT' | 'PELATIHAN' | 'SEMINAR' | 'NONFORMAL'>('SERTIFIKAT');
+    const [certCategory, setCertCategory] = useState<CertificationItem['category']>('SERTIFIKAT');
     const [skJenis, setSkJenis] = useState<SkDosenItem['jenis_sk']>('JABATAN_FUNGSIONAL');
 
     const { data: profile, isLoading } = useQuery({
@@ -133,7 +145,6 @@ export default function ProfilePage() {
 
     const employee = profile?.employee ?? null;
     const isDosen = Boolean(profile?.has_dosen_profil);
-    const isStruktural = Boolean(profile?.has_structural_profil);
 
     useEffect(() => { setJabatanUtama(employee?.jabatan_utama ?? null); }, [employee?.jabatan_utama]);
 
@@ -175,11 +186,191 @@ export default function ProfilePage() {
     if (isLoading) return <div className="p-6">Memuat profil...</div>;
     if (!profile) return <div className="p-6 text-destructive">Gagal memuat data.</div>;
 
-    // Dua tab tetap: Profil Dosen + Profil Struktural, muncul untuk semua role.
-    // Data diri, pendidikan, dan sertifikat selalu ada di kedua tab.
-    // Tab Dosen: NIDN, NIDK, jabatan fungsional, fakultas, prodi, SK dosen, matkul.
-    // Tab Struktural: status kepegawaian, pangkat, golongan ruang, SK jabatan.
+    // Dua tab tetap: Profil Dosen + Profil Struktural, tampil untuk semua role.
+    // Konten bersama (Data Diri, Pendidikan, Sertifikat) ada di kedua tab.
     const tabs = ['dosen', 'struktural'];
+
+    const addCert = async (category: CertificationItem['category']) => {
+        const postCert = async (e: React.FormEvent<HTMLFormElement>) => {
+            e.preventDefault(); const fd = new FormData(e.currentTarget);
+            try {
+                await api.post('/profile/certifications', { category, name: fd.get('name'), organizer: fd.get('organizer') || null, certificate_number: fd.get('certificate_number') || null, issued_at: fd.get('issued_at') || null, valid_until: fd.get('valid_until') || null, duration: fd.get('duration') || null, participant_role: fd.get('participant_role') || null, description: fd.get('description') || null, document_id: null });
+                toast({ title: 'Berhasil', description: 'Data ditambahkan.' }); e.target.reset(); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] });
+            } catch { toast({ title: 'Gagal', description: 'Terjadi kesalahan.', variant: 'destructive' }); }
+        };
+        return postCert;
+    };
+
+    const certFormEl = (category: CertificationItem['category'], extra?: React.ReactNode) => {
+        const postCert = addCert(category);
+        return (
+            <form onSubmit={postCert} className="space-y-4 rounded-md border p-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {category !== 'SERTIFIKAT' && (
+                        <div><Label>Kategori</Label><Input value={CERT_CATEGORY_LABELS[category]} readOnly disabled /></div>
+                    )}
+                    <div><Label>Nama</Label><Input name="name" required /></div>
+                    <div><Label>Penyelenggara</Label><Input name="organizer" /></div>
+                    <div><Label>Nomor</Label><Input name="certificate_number" /></div>
+                    <div><Label>Tanggal Terbit</Label><Input name="issued_at" type="date" /></div>
+                    <div className="col-span-2">{extra}</div>
+                    <div className="col-span-2"><Label>Keterangan</Label><Input name="description" /></div>
+                </div>
+                <Button type="submit">Tambah {CERT_CATEGORY_LABELS[category]}</Button>
+            </form>
+        );
+    };
+
+    const commonSections = (
+        <>
+            {/* Data Diri */}
+            <div className="space-y-6">
+                <Card><CardHeader><CardTitle>Informasi Akun</CardTitle></CardHeader>
+                    <CardContent className="space-y-3">
+                        <div className="flex items-center gap-5">
+                            <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shrink-0">{(profile.name || '?').slice(0, 2).toUpperCase()}</div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-lg font-bold">{profile.name}</p>
+                                <p className="text-sm text-muted-foreground">NIK: {profile.nik} · Email: {profile.email}</p>
+                                <p className="text-sm text-muted-foreground">Role: {(profile.roles ?? []).map(r => r.name).join(', ') || '-'}</p>
+                            </div>
+                            <div className="text-right"><p className="text-sm text-muted-foreground">Masa Kerja</p><p className="text-2xl font-bold text-blue-700">{hitungMasaKerja(employee?.tanggal_masuk_kerja)}</p></div>
+                        </div>
+                        {employee?.position && <p className="text-sm"><span className="font-medium">Jabatan:</span> {employee.position.name}</p>}
+                        {editing && (
+                            <div className="pt-2">
+                                <Label>Jabatan Utama (untuk merangkap)</Label>
+                                <Input value={jabatanUtama ?? ''} onChange={e => setJabatanUtama(e.target.value)} placeholder="mis. DOSEN, KABAG, DIREKTUR" />
+                                <p className="text-xs text-muted-foreground mt-1">Kosongkan jika tidak merangkap.</p>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                <Card><CardHeader><CardTitle>Data Identitas</CardTitle></CardHeader>
+                    <CardContent>
+                        {editing ? (
+                            <form onSubmit={identitasForm.handleSubmit(onIdentitas)} className="space-y-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div><Label>Nama Lengkap</Label><Input {...identitasForm.register('nama_lengkap')} /></div>
+                                    <div><Label>NIP</Label><Input {...identitasForm.register('nip')} /><p className="text-xs text-destructive mt-1">{identitasForm.formState.errors.nip?.message}</p></div>
+                                    <div><Label>Tempat Lahir</Label><Input {...identitasForm.register('tempat_lahir')} /></div>
+                                    <div><Label>Tanggal Lahir</Label><Input type="date" {...identitasForm.register('tanggal_lahir')} /></div>
+                                    <div><Label>Jenis Kelamin</Label><Select value={identitasForm.watch('jenis_kelamin') ?? ''} onValueChange={v => identitasForm.setValue('jenis_kelamin', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="L">Laki-laki</SelectItem><SelectItem value="P">Perempuan</SelectItem></SelectContent></Select></div>
+                                    <div><Label>Agama</Label><Input {...identitasForm.register('agama')} /></div>
+                                    <div><Label>Status Pernikahan</Label><Select value={identitasForm.watch('status_pernikahan') ?? ''} onValueChange={v => identitasForm.setValue('status_pernikahan', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Kawin">Kawin</SelectItem><SelectItem value="Belum Kawin">Belum Kawin</SelectItem><SelectItem value="Cerai">Cerai</SelectItem></SelectContent></Select></div>
+                                </div>
+                                <Button type="submit">Simpan</Button>
+                            </form>
+                        ) : (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Row label="Nama Lengkap" value={employee?.nama_lengkap} />
+                                <Row label="NIP" value={employee?.nip} />
+                                <Row label="Tempat, Tgl Lahir" value={employee?.tempat_lahir ? `${employee.tempat_lahir}, ${employee.tanggal_lahir ? String(employee.tanggal_lahir).slice(0, 10) : '-'}` : null} />
+                                <Row label="Jenis Kelamin" value={employee?.jenis_kelamin === 'L' ? 'Laki-laki' : employee?.jenis_kelamin === 'P' ? 'Perempuan' : employee?.jenis_kelamin} />
+                                <Row label="Agama" value={employee?.agama} />
+                                <Row label="Status Pernikahan" value={employee?.status_pernikahan} />
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                <Card><CardHeader><CardTitle>Data Kontak</CardTitle></CardHeader>
+                    <CardContent>
+                        {editing && <div className="mb-4"><p className="mb-2 text-sm font-medium">Foto</p><PhotoUploadField employeeId={employee!.id} /></div>}
+                        {editing ? (
+                            <form onSubmit={kontakForm.handleSubmit(onKontak)} className="space-y-4">
+                                <div><Label>Alamat KTP</Label><Textarea {...kontakForm.register('alamat_ktp')} /></div>
+                                <div><Label>Alamat Domisili</Label><Textarea {...kontakForm.register('alamat_domisili')} /></div>
+                                <div><Label>Nomor HP</Label><Input {...kontakForm.register('nomor_hp')} /></div>
+                                <Button type="submit">Simpan</Button>
+                            </form>
+                        ) : (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Row label="Alamat KTP" value={employee?.alamat_ktp} />
+                                <Row label="Alamat Domisili" value={employee?.alamat_domisili} />
+                                <Row label="Nomor HP" value={employee?.nomor_hp} />
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Pendidikan */}
+            <Card><CardHeader><CardTitle>Riwayat Pendidikan</CardTitle></CardHeader>
+                <CardContent>
+                    {editing ? (
+                        <form onSubmit={pendidikanForm.handleSubmit(onPendidikan)} className="space-y-6">
+                            {(['S1', 'S2', 'S3'] as const).map(j => (
+                                <div key={j} className="space-y-4 rounded-md border p-4">
+                                    <h3 className="font-semibold">{j}</h3>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <div><Label>Nama PT</Label><Input {...pendidikanForm.register(`${j}.nama_pt`)} /></div>
+                                        <div><Label>Jurusan</Label><Input {...pendidikanForm.register(`${j}.jurusan`)} /></div>
+                                        <div><Label>Tahun Masuk</Label><Input {...pendidikanForm.register(`${j}.tahun_masuk`)} /></div>
+                                        <div><Label>Tahun Lulus</Label><Input {...pendidikanForm.register(`${j}.tahun_lulus`)} /></div>
+                                    </div>
+                                </div>
+                            ))}
+                            <Button type="submit">Simpan Pendidikan</Button>
+                        </form>
+                    ) : (
+                        <div className="space-y-4">
+                            {(['S1', 'S2', 'S3'] as const).map(j => (
+                                <div key={j} className="rounded-md border p-4">
+                                    <h3 className="font-semibold text-blue-700">{j}</h3>
+                                    <div className="grid gap-4 sm:grid-cols-2 mt-2">
+                                        <Row label="Nama PT" value={education?.[j]?.nama_pt} />
+                                        <Row label="Jurusan" value={education?.[j]?.jurusan} />
+                                        <Row label="Tahun Masuk" value={education?.[j]?.tahun_masuk} />
+                                        <Row label="Tahun Lulus" value={education?.[j]?.tahun_lulus} />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Pengembangan Kompetensi */}
+            <div className="space-y-4">
+                <Card>
+                    <CardHeader><CardTitle>Pengembangan Kompetensi</CardTitle></CardHeader>
+                    <CardContent className="space-y-4">
+                        {(!certifications?.length) ? <p className="text-sm text-muted-foreground">Belum ada data.</p> :
+                            certifications.map(c => (
+                                <div key={c.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
+                                    <div>
+                                        <span className="font-medium">{c.name || '-'} <span className="text-muted-foreground">({CERT_CATEGORY_LABELS[c.category] ?? c.category})</span></span>
+                                        <p className="text-muted-foreground text-xs mt-1">
+                                            {c.organizer || '-'}{c.certificate_number ? ` - No: ${c.certificate_number}` : ''}{c.issued_at ? ` - Terbit: ${String(c.issued_at).slice(0, 10)}` : ''}
+                                        </p>
+                                        {c.document?.file_name && <p className="text-xs mt-1">📎 {c.document.file_name}</p>}
+                                        {c.description && <p className="text-xs mt-1">{c.description}</p>}
+                                    </div>
+                                    {editing && <Button variant="ghost" size="sm" className="shrink-0 text-red-500" onClick={() => { api.delete(`/profile/certifications/${c.id}`).then(() => { toast({ title: 'Terhapus' }); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] }); }); }}>Hapus</Button>}
+                                </div>
+                            ))}
+                        {editing && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>{certFormEl('SERTIFIKAT')}&nbsp;</div>
+                                <div>{certFormEl('PELATIHAN')}</div>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+                {editing && (
+                    <Card>
+                        <CardHeader><CardTitle>Tambah Seminar / Non-Formal</CardTitle></CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>{certFormEl('SEMINAR')}</div>
+                                <div>{certFormEl('NONFORMAL')}</div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </>
+    );
 
     return (
         <div className="max-w-4xl mx-auto space-y-6">
@@ -201,89 +392,12 @@ export default function ProfilePage() {
                     ))}
                 </TabsList>
 
-                {/* Data Diri */}
-                <TabsContent value="pribadi" className="space-y-6">
-                    <Card><CardHeader><CardTitle>Informasi Akun</CardTitle></CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="flex items-center gap-5">
-                                <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-2xl font-bold shrink-0">{(profile.name || '?').slice(0, 2).toUpperCase()}</div>
-                                <div className="flex-1">
-                                    <p className="text-lg font-bold">{profile.name}</p>
-                                    <p className="text-sm text-muted-foreground">NIK: {profile.nik} · Email: {profile.email}</p>
-                                    <p className="text-sm text-muted-foreground">Role: {(profile.roles ?? []).map(r => r.name).join(', ') || '-'}</p>
-                                </div>
-                                <div className="text-right"><p className="text-sm text-muted-foreground">Masa Kerja</p><p className="text-2xl font-bold text-blue-700">{hitungMasaKerja(employee?.tanggal_masuk_kerja)}</p></div>
-                            </div>
-                            {employee?.position && <p className="text-sm"><span className="font-medium">Jabatan:</span> {employee.position.name}</p>}
-                            {editing && (
-                                <div className="pt-2">
-                                    <Label>Jabatan Utama (untuk merangkap)</Label>
-                                    <Input value={jabatanUtama ?? ''} onChange={e => setJabatanUtama(e.target.value)} placeholder="mis. DOSEN, KABAG, DIREKTUR" />
-                                    <p className="text-xs text-muted-foreground mt-1">Kosongkan jika tidak merangkap.</p>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                    <Card><CardHeader><CardTitle>Data Identitas</CardTitle></CardHeader>
-                        <CardContent>
-                            {editing ? (
-                                <form onSubmit={identitasForm.handleSubmit(onIdentitas)} className="space-y-4">
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <div><Label>Nama Lengkap</Label><Input {...identitasForm.register('nama_lengkap')} /></div>
-                                        <div><Label>NIP</Label><Input {...identitasForm.register('nip')} /><p className="text-xs text-destructive mt-1">{identitasForm.formState.errors.nip?.message}</p></div>
-                                        <div><Label>Tempat Lahir</Label><Input {...identitasForm.register('tempat_lahir')} /></div>
-                                        <div><Label>Tanggal Lahir</Label><Input type="date" {...identitasForm.register('tanggal_lahir')} /></div>
-                                        <div><Label>Jenis Kelamin</Label><Select value={identitasForm.watch('jenis_kelamin') ?? ''} onValueChange={v => identitasForm.setValue('jenis_kelamin', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="L">Laki-laki</SelectItem><SelectItem value="P">Perempuan</SelectItem></SelectContent></Select></div>
-                                        <div><Label>Agama</Label><Input {...identitasForm.register('agama')} /></div>
-                                        <div><Label>Status Pernikahan</Label><Select value={identitasForm.watch('status_pernikahan') ?? ''} onValueChange={v => identitasForm.setValue('status_pernikahan', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Kawin">Kawin</SelectItem><SelectItem value="Belum Kawin">Belum Kawin</SelectItem><SelectItem value="Cerai">Cerai</SelectItem></SelectContent></Select></div>
-                                    </div>
-                                    <Button type="submit">Simpan</Button>
-                                </form>
-                            ) : (
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <Row label="Nama Lengkap" value={employee?.nama_lengkap} />
-                                    <Row label="NIP" value={employee?.nip} />
-                                    {isDosen && <Row label="NIDN" value={employee?.nidn} />}
-                                    <Row label="Tempat, Tgl Lahir" value={employee?.tempat_lahir ? `${employee.tempat_lahir}, ${employee.tanggal_lahir ? String(employee.tanggal_lahir).slice(0, 10) : '-'}` : null} />
-                                    <Row label="Jenis Kelamin" value={employee?.jenis_kelamin === 'L' ? 'Laki-laki' : employee?.jenis_kelamin === 'P' ? 'Perempuan' : employee?.jenis_kelamin} />
-                                    <Row label="Agama" value={employee?.agama} />
-                                    <Row label="Status Pernikahan" value={employee?.status_pernikahan} />
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                    <Card><CardHeader><CardTitle>Data Kontak</CardTitle></CardHeader>
-                        <CardContent>
-                            {editing && <div className="mb-4"><p className="mb-2 text-sm font-medium">Foto</p><PhotoUploadField employeeId={employee!.id} /></div>}
-                            {editing ? (
-                                <form onSubmit={kontakForm.handleSubmit(onKontak)} className="space-y-4">
-                                    <div><Label>Alamat KTP</Label><Textarea {...kontakForm.register('alamat_ktp')} /></div>
-                                    <div><Label>Alamat Domisili</Label><Textarea {...kontakForm.register('alamat_domisili')} /></div>
-                                    <div><Label>Nomor HP</Label><Input {...kontakForm.register('nomor_hp')} /></div>
-                                    <Button type="submit">Simpan</Button>
-                                </form>
-                            ) : (
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <Row label="Alamat KTP" value={employee?.alamat_ktp} />
-                                    <Row label="Alamat Domisili" value={employee?.alamat_domisili} />
-                                    <Row label="Nomor HP" value={employee?.nomor_hp} />
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-
-                {/* Profil Dosen — selalu tampil */}
+                {/* ═══ TAB 1: PROFIL DOSEN ═══ */}
                 <TabsContent value="dosen" className="space-y-6">
-                    {!dosenProfil && !editing && (
-                        <Card>
-                            <CardContent className="py-8 text-center space-y-2">
-                                <p className="text-3xl">★</p>
-                                <p className="font-semibold">Profil Dosen Belum Diisi</p>
-                                <p className="text-sm text-muted-foreground">Klik "Ubah Profil" lalu tab Dosen untuk mengisi NIDN, jabatan fungsional, dan riwayat SK.</p>
-                            </CardContent>
-                        </Card>
-                    )}
+                    <div className="space-y-6">{commonSections}</div>
+
+                    {/* Profil Dosen */}
+                    {!dosenProfil && !editing && <EmptyState icon="★" title="Profil Dosen Belum Diisi" hint="Klik 'Ubah Profil' untuk mengisi NIDN, jabatan fungsional, dan fakultas." />}
                     {dosenProfil && (<>
                     <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 mr-2">Fungsional</span>Profil Dosen</CardTitle></CardHeader>
                         <CardContent>
@@ -321,7 +435,7 @@ export default function ProfilePage() {
                                 skDosen.map(s => (
                                     <div key={s.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
                                         <div>
-                                            <span className="badge-dosen px-2 py-0.5 rounded text-xs font-semibold">{SK_JENIS_LABELS[s.jenis_sk]}</span>
+                                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700">{SK_JENIS_LABELS[s.jenis_sk]}</span>
                                             <p className="font-medium mt-1">{SK_JENIS_LABELS[s.jenis_sk]}</p>
                                             <p className="text-muted-foreground text-xs mt-1">
                                                 {s.nomor_sk ? `No: ${s.nomor_sk}` : ''}{s.tanggal_sk ? ` - Tanggal: ${String(s.tanggal_sk).slice(0, 10)}` : ''}{s.tmt ? ` - TMT: ${String(s.tmt).slice(0, 10)}` : ''}
@@ -352,89 +466,10 @@ export default function ProfilePage() {
                         </CardContent>
                     </Card>
                     </>)}
-                </TabsContent>
 
-                {/* Profil Struktural — selalu tampil */}
-                <TabsContent value="struktural" className="space-y-6">
-                    {!strukturalProfil && !editing && (
-                        <Card>
-                            <CardContent className="py-8 text-center space-y-2">
-                                <p className="text-3xl">▲</p>
-                                <p className="font-semibold">Profil Struktural Belum Diisi</p>
-                                <p className="text-sm text-muted-foreground">Klik "Ubah Profil" lalu tab Struktural untuk mengisi data jabatan.</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                    {strukturalProfil && (<>
-                    <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-700 mr-2">Struktural</span>Profil Struktural</CardTitle></CardHeader>
-                        <CardContent>
-                            {editing ? (
-                                <form onSubmit={strukturalForm.handleSubmit(onStruktural)} className="space-y-4">
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <div><Label>Status Kepegawaian</Label><Select value={strukturalForm.watch('status_kepegawaian') ?? ''} onValueChange={v => strukturalForm.setValue('status_kepegawaian', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Tetap">Tetap</SelectItem><SelectItem value="Tidak Tetap">Tidak Tetap</SelectItem></SelectContent></Select></div>
-                                        <div><Label>Pangkat (otomatis)</Label><Input value={pangkatDariRole(profile?.roles)} readOnly disabled className="bg-muted text-muted-foreground" /></div>
-                                        <div><Label>Golongan Ruang</Label><Input {...strukturalForm.register('golongan_ruang')} /></div>
-                                        <div><Label>TMT Pangkat</Label><Input type="date" {...strukturalForm.register('tmt_pangkat')} /></div>
-                                        <div className="col-span-2"><Label>Sertifikasi</Label><Input {...strukturalForm.register('sertifikasi')} /></div>
-                                    </div>
-                                    <Button type="submit">Simpan</Button>
-                                </form>
-                            ) : strukturalProfil ? (
-                                <div className="grid gap-4 sm:grid-cols-2">
-                                    <Row label="Status Kepegawaian" value={strukturalProfil.status_kepegawaian} />
-                                    <Row label="Pangkat" value={pangkatDariRole(profile?.roles)} />
-                                    <Row label="Golongan Ruang" value={strukturalProfil.golongan_ruang} />
-                                    <Row label="TMT Pangkat" value={strukturalProfil.tmt_pangkat} />
-                                    <Row label="Sertifikasi" value={strukturalProfil.sertifikasi} />
-                                </div>
-                            ) : <p className="text-sm text-muted-foreground">Belum ada profil struktural.</p>}
-                        </CardContent>
-                    </Card>
-                    <Card><CardHeader><CardTitle>Riwayat SK Jabatan</CardTitle></CardHeader>
-                        <CardContent className="space-y-3">
-                            {(!skStruktural || skStruktural.length === 0) ? <p className="text-sm text-muted-foreground">Belum ada riwayat SK.</p> :
-                                skStruktural.map(s => (
-                                    <div key={s.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
-                                        <div>
-                                            <span className="badge-struktural px-2 py-0.5 rounded text-xs font-semibold">SK Jabatan</span>
-                                            <p className="font-medium mt-1">SK Jabatan</p>
-                                            <p className="text-muted-foreground text-xs mt-1">
-                                                {s.nomor_sk ? `No: ${s.nomor_sk}` : ''}{s.tanggal_sk ? ` - Tanggal: ${String(s.tanggal_sk).slice(0, 10)}` : ''}{s.tmt ? ` - TMT: ${String(s.tmt).slice(0, 10)}` : ''}
-                                            </p>
-                                            {s.jabatan?.dari && <p className="text-xs text-slate-500">Dari: {s.jabatan.dari}</p>}
-                                            {s.jabatan?.ke && <p className="text-xs text-slate-500">Ke: {s.jabatan.ke}</p>}
-                                            {s.keterangan && <p className="text-xs mt-1">{s.keterangan}</p>}
-                                        </div>
-                                        {editing && <Button variant="ghost" size="sm" className="shrink-0 text-red-500" onClick={() => { api.delete(`/profile/struktural/sk/${s.id}`).then(() => { toast({ title: 'Terhapus' }); queryClient.invalidateQueries({ queryKey: ['profile-struktural-sk'] }); }); }}>Hapus</Button>}
-                                    </div>
-                                ))}
-                            {editing && (
-                                <form onSubmit={async (e) => {
-                                    e.preventDefault(); const fd = new FormData(e.currentTarget);
-                                    try {
-                                        await api.post('/profile/struktural/sk', { nomor_sk: fd.get('nomor_sk') || null, tanggal_sk: fd.get('tanggal_sk') || null, tmt: fd.get('tmt') || null, pejabat_penetap: fd.get('pejabat_penetap') || null, keterangan: fd.get('keterangan') || null, jabatan: { dari: fd.get('jabatan_dari') || null, ke: fd.get('jabatan_ke') || null } });
-                                        toast({ title: 'Berhasil', description: 'Riwayat SK ditambahkan.' }); e.target.reset(); queryClient.invalidateQueries({ queryKey: ['profile-struktural-sk'] });
-                                    } catch { toast({ title: 'Gagal', description: 'Terjadi kesalahan.', variant: 'destructive' }); }
-                                }} className="space-y-4 rounded-md border p-4">
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        <div><Label>Nomor SK</Label><Input name="nomor_sk" /></div>
-                                        <div><Label>Tanggal SK</Label><Input name="tanggal_sk" type="date" /></div>
-                                        <div><Label>TMT</Label><Input name="tmt" type="date" /></div>
-                                        <div><Label>Jabatan Dari</Label><Input name="jabatan_dari" /></div>
-                                        <div><Label>Jabatan Ke</Label><Input name="jabatan_ke" /></div>
-                                        <div className="col-span-2"><Label>Keterangan</Label><Input name="keterangan" /></div>
-                                    </div>
-                                    <Button type="submit">Tambah SK</Button>
-                                </form>
-                            )}
-                        </CardContent>
-                    </Card>
-                    </>)}
-                </TabsContent>
-
-                {/* Mata Kuliah — hanya untuk dosen */}
-                {isDosen && <TabsContent value="matkul" className="space-y-6">
-                    <Card><CardHeader><CardTitle>Mata Kuliah</CardTitle></CardHeader>
+                    {/* Mata Kuliah */}
+                    {isDosen && (<>
+                    <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 mr-2">Mengajar</span>Mata Kuliah</CardTitle></CardHeader>
                         <CardContent className="space-y-3">
                             {(!assignments || assignments.length === 0) ? <p className="text-sm text-muted-foreground">Belum ada mata kuliah.</p> :
                                 assignments.map(a => (
@@ -468,123 +503,85 @@ export default function ProfilePage() {
                             )}
                         </CardContent>
                     </Card>
-                </TabsContent>}
+                    </>)}
+                </TabsContent>
 
-                {/* Pendidikan */}
-                <TabsContent value="pendidikan" className="space-y-6">
-                    <Card><CardHeader><CardTitle>Riwayat Pendidikan</CardTitle></CardHeader>
+                {/* ═══ TAB 2: PROFIL STRUKTURAL ═══ */}
+                <TabsContent value="struktural" className="space-y-6">
+                    <div className="space-y-6">{commonSections}</div>
+
+                    {/* Profil Struktural */}
+                    {!strukturalProfil && !editing && <EmptyState icon="▲" title="Profil Struktural Belum Diisi" hint="Klik 'Ubah Profil' untuk mengisi status kepegawaian dan golongan ruang." />}
+                    {strukturalProfil && (<>
+                    <Card><CardHeader><CardTitle><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-700 mr-2">Struktural</span>Profil Struktural</CardTitle></CardHeader>
                         <CardContent>
                             {editing ? (
-                                <form onSubmit={pendidikanForm.handleSubmit(onPendidikan)} className="space-y-6">
-                                    {(['S1', 'S2', 'S3'] as const).map(j => (
-                                        <div key={j} className="space-y-4 rounded-md border p-4">
-                                            <h3 className="font-semibold">{j}</h3>
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <div><Label>Nama PT</Label><Input {...pendidikanForm.register(`${j}.nama_pt`)} /></div>
-                                                <div><Label>Jurusan</Label><Input {...pendidikanForm.register(`${j}.jurusan`)} /></div>
-                                                <div><Label>Tahun Masuk</Label><Input {...pendidikanForm.register(`${j}.tahun_masuk`)} /></div>
-                                                <div><Label>Tahun Lulus</Label><Input {...pendidikanForm.register(`${j}.tahun_lulus`)} /></div>
-                                            </div>
-                                        </div>
-                                    ))}
+                                <form onSubmit={strukturalForm.handleSubmit(onStruktural)} className="space-y-4">
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        <div><Label>Status Kepegawaian</Label><Select value={strukturalForm.watch('status_kepegawaian') ?? ''} onValueChange={v => strukturalForm.setValue('status_kepegawaian', v)}><SelectTrigger><SelectValue placeholder="Pilih" /></SelectTrigger><SelectContent><SelectItem value="Tetap">Tetap</SelectItem><SelectItem value="Tidak Tetap">Tidak Tetap</SelectItem></SelectContent></Select></div>
+                                        <div><Label>Pangkat (otomatis)</Label><Input value={pangkatDariRole(profile?.roles)} readOnly disabled className="bg-muted text-muted-foreground" /></div>
+                                        <div><Label>Golongan Ruang</Label><Input {...strukturalForm.register('golongan_ruang')} /></div>
+                                        <div><Label>TMT Pangkat</Label><Input type="date" {...strukturalForm.register('tmt_pangkat')} /></div>
+                                        <div className="col-span-2"><Label>Sertifikasi</Label><Input {...strukturalForm.register('sertifikasi')} /></div>
+                                    </div>
                                     <Button type="submit">Simpan</Button>
                                 </form>
                             ) : (
-                                <div className="space-y-4">
-                                    {(['S1', 'S2', 'S3'] as const).map(j => (
-                                        <div key={j} className="rounded-md border p-4">
-                                            <h3 className="font-semibold text-blue-700">{j}</h3>
-                                            <div className="grid gap-4 sm:grid-cols-2 mt-2">
-                                                <Row label="Nama PT" value={education?.[j]?.nama_pt} />
-                                                <Row label="Jurusan" value={education?.[j]?.jurusan} />
-                                                <Row label="Tahun Masuk" value={education?.[j]?.tahun_masuk} />
-                                                <Row label="Tahun Lulus" value={education?.[j]?.tahun_lulus} />
-                                            </div>
-                                        </div>
-                                    ))}
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <Row label="Status Kepegawaian" value={strukturalProfil.status_kepegawaian} />
+                                    <Row label="Pangkat" value={pangkatDariRole(profile?.roles)} />
+                                    <Row label="Golongan Ruang" value={strukturalProfil.golongan_ruang} />
+                                    <Row label="TMT Pangkat" value={strukturalProfil.tmt_pangkat} />
+                                    <Row label="Sertifikasi" value={strukturalProfil.sertifikasi} />
                                 </div>
                             )}
                         </CardContent>
                     </Card>
-                </TabsContent>
-
-                {/* Sertifikat */}
-                <TabsContent value="sertifikat" className="space-y-6">
-                    <Card><CardHeader><CardTitle>Sertifikat, Pelatihan & Seminar</CardTitle></CardHeader>
-                        <CardContent className="space-y-4">
-                            {(!certifications?.filter(c => !BLOCKED_CATEGORIES.includes(c.category)).length) ? <p className="text-sm text-muted-foreground">Belum ada data.</p> :
-                                certifications.filter(c => !BLOCKED_CATEGORIES.includes(c.category)).map(c => (
-                                    <div key={c.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
+                    <Card><CardHeader><CardTitle>Riwayat SK Jabatan</CardTitle></CardHeader>
+                        <CardContent className="space-y-3">
+                            {(!skStruktural || skStruktural.length === 0) ? <p className="text-sm text-muted-foreground">Belum ada riwayat SK.</p> :
+                                skStruktural.map(s => (
+                                    <div key={s.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
                                         <div>
-                                            <span className="font-medium">{c.name || '-'} <span className="text-muted-foreground">({CERT_CATEGORY_LABELS[c.category] ?? c.category})</span></span>
+                                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-pink-100 text-pink-700">SK Jabatan</span>
+                                            <p className="font-medium mt-1">SK Jabatan</p>
                                             <p className="text-muted-foreground text-xs mt-1">
-                                                {c.organizer || '-'}{c.certificate_number ? ` - No: ${c.certificate_number}` : ''}{c.issued_at ? ` - Terbit: ${String(c.issued_at).slice(0, 10)}` : ''}
+                                                {s.nomor_sk ? `No: ${s.nomor_sk}` : ''}{s.tanggal_sk ? ` - Tanggal: ${String(s.tanggal_sk).slice(0, 10)}` : ''}{s.tmt ? ` - TMT: ${String(s.tmt).slice(0, 10)}` : ''}
                                             </p>
-                                            {c.description && <p className="text-xs mt-1">{c.description}</p>}
+                                            {s.jabatan?.dari && <p className="text-xs text-slate-500">Dari: {s.jabatan.dari}</p>}
+                                            {s.jabatan?.ke && <p className="text-xs text-slate-500">Ke: {s.jabatan.ke}</p>}
+                                            {s.keterangan && <p className="text-xs mt-1">{s.keterangan}</p>}
                                         </div>
-                                        {editing && <Button variant="ghost" size="sm" className="shrink-0 text-red-500" onClick={() => { api.delete(`/profile/certifications/${c.id}`).then(() => { toast({ title: 'Terhapus' }); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] }); }); }}>Hapus</Button>}
+                                        {editing && <Button variant="ghost" size="sm" className="shrink-0 text-red-500" onClick={() => { api.delete(`/profile/struktural/sk/${s.id}`).then(() => { toast({ title: 'Terhapus' }); queryClient.invalidateQueries({ queryKey: ['profile-struktural-sk'] }); }); }}>Hapus</Button>}
                                     </div>
                                 ))}
                             {editing && (
                                 <form onSubmit={async (e) => {
                                     e.preventDefault(); const fd = new FormData(e.currentTarget);
                                     try {
-                                        await api.post('/profile/certifications', { category: certCategory, name: fd.get('name'), organizer: fd.get('organizer') || null, certificate_number: fd.get('certificate_number') || null, issued_at: fd.get('issued_at') || null, valid_until: fd.get('valid_until') || null, duration: fd.get('duration') || null, participant_role: fd.get('participant_role') || null, description: fd.get('description') || null, document_id: null });
-                                        toast({ title: 'Berhasil', description: 'Data ditambahkan.' }); e.target.reset(); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] });
+                                        await api.post('/profile/struktural/sk', { nomor_sk: fd.get('nomor_sk') || null, tanggal_sk: fd.get('tanggal_sk') || null, tmt: fd.get('tmt') || null, pejabat_penetap: fd.get('pejabat_penetap') || null, keterangan: fd.get('keterangan') || null, jabatan: { dari: fd.get('jabatan_dari') || null, ke: fd.get('jabatan_ke') || null } });
+                                        toast({ title: 'Berhasil', description: 'Riwayat SK ditambahkan.' }); e.target.reset(); queryClient.invalidateQueries({ queryKey: ['profile-struktural-sk'] });
                                     } catch { toast({ title: 'Gagal', description: 'Terjadi kesalahan.', variant: 'destructive' }); }
                                 }} className="space-y-4 rounded-md border p-4">
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <div><Label>Kategori</Label><Select value={certCategory} onValueChange={(v: string) => setCertCategory(v as 'SERTIFIKAT' | 'PELATIHAN' | 'SEMINAR' | 'NONFORMAL')}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="SERTIFIKAT">Sertifikat</SelectItem><SelectItem value="PELATIHAN">Pelatihan</SelectItem><SelectItem value="SEMINAR">Seminar</SelectItem><SelectItem value="NONFORMAL">Non-Formal</SelectItem></SelectContent></Select></div>
-                                        <div><Label>Nama</Label><Input name="name" required /></div>
-                                        <div><Label>Penyelenggara</Label><Input name="organizer" /></div>
-                                        <div><Label>Nomor</Label><Input name="certificate_number" /></div>
-                                        <div><Label>Tanggal Terbit</Label><Input name="issued_at" type="date" /></div>
-                                        <div><Label>Durasi</Label><Input name="duration" /></div>
-                                        <div className="col-span-2"><Label>Keterangan</Label><Input name="description" /></div>
+                                        <div><Label>Nomor SK</Label><Input name="nomor_sk" /></div>
+                                        <div><Label>Tanggal SK</Label><Input name="tanggal_sk" type="date" /></div>
+                                        <div><Label>TMT</Label><Input name="tmt" type="date" /></div>
+                                        <div><Label>Jabatan Dari</Label><Input name="jabatan_dari" /></div>
+                                        <div><Label>Jabatan Ke</Label><Input name="jabatan_ke" /></div>
+                                        <div className="col-span-2"><Label>Keterangan</Label><Input name="keterangan" /></div>
                                     </div>
-                                    <Button type="submit">Tambah Data</Button>
+                                    <Button type="submit">Tambah SK Jabatan</Button>
                                 </form>
                             )}
                         </CardContent>
                     </Card>
-                    {(['PELATIHAN', 'SEMINAR'] as const).map(kat => (
-                        <Card key={kat} className="mt-4">
-                            <CardHeader><CardTitle>{CERT_CATEGORY_LABELS[kat]}</CardTitle></CardHeader>
-                            <CardContent className="space-y-4">
-                                {(!certifications?.filter(c => c.category === kat).length) ? <p className="text-sm text-muted-foreground">Belum ada data.</p> :
-                                    certifications.filter(c => c.category === kat).map(c => (
-                                        <div key={c.id} className="rounded-md border p-3 text-sm flex justify-between items-start">
-                                            <div>
-                                                <span className="font-medium">{c.name || '-'}</span>
-                                                <p className="text-muted-foreground text-xs mt-1">{c.organizer || '-'}{c.certificate_number ? ` - No: ${c.certificate_number}` : ''}{c.issued_at ? ` - Terbit: ${String(c.issued_at).slice(0, 10)}` : ''}</p>
-                                                {c.description && <p className="text-xs mt-1">{c.description}</p>}
-                                            </div>
-                                            {editing && <Button variant="ghost" size="sm" className="shrink-0 text-red-500" onClick={() => { api.delete(`/profile/certifications/${c.id}`).then(() => { toast({ title: 'Terhapus' }); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] }); }); }}>Hapus</Button>}
-                                        </div>
-                                    ))}
-                                {editing && (
-                                    <form onSubmit={async (e) => {
-                                        e.preventDefault(); const fd = new FormData(e.currentTarget);
-                                        try { await api.post('/profile/certifications', { category: kat, name: fd.get('name'), organizer: fd.get('organizer') || null, certificate_number: fd.get('certificate_number') || null, issued_at: fd.get('issued_at') || null, valid_until: fd.get('valid_until') || null, duration: fd.get('duration') || null, participant_role: fd.get('participant_role') || null, description: fd.get('description') || null, document_id: null }); toast({ title: 'Berhasil', description: 'Data ditambahkan.' }); e.target.reset(); queryClient.invalidateQueries({ queryKey: ['profile-certifications'] }); } catch { toast({ title: 'Gagal', description: 'Terjadi kesalahan.', variant: 'destructive' }); }
-                                    }} className="space-y-4 rounded-md border p-4">
-                                        <div className="grid gap-4 sm:grid-cols-2">
-                                            <div><Label>Nama</Label><Input name="name" required /></div>
-                                            <div><Label>Penyelenggara</Label><Input name="organizer" /></div>
-                                            <div><Label>Nomor</Label><Input name="certificate_number" /></div>
-                                            <div><Label>Tanggal Terbit</Label><Input name="issued_at" type="date" /></div>
-                                            <div className="col-span-2"><Label>Keterangan</Label><Input name="description" /></div>
-                                        </div>
-                                        <Button type="submit">{`Tambah ${CERT_CATEGORY_LABELS[kat]}`}</Button>
-                                    </form>
-                                )}
-                            </CardContent>
-                        </Card>
-                    ))}
+                    </>)}
                 </TabsContent>
             </Tabs>
 
             {/* Export */}
-            <Card className="p-5 flex items-center justify-between">
+            <Card className="p-5 flex items-center justify-between flex-wrap gap-3">
                 <div><h3 className="font-bold text-slate-800 text-sm">Export Biodata</h3><p className="text-xs text-muted-foreground mt-0.5">Unduh ringskas biodata dalam format PDF atau Word</p></div>
                 <div className="flex gap-2">
                     <Button onClick={async () => { const res = await api.get(`/reports/biodata-pdf/${employee?.id}`, { responseType: 'blob' }); const url = window.URL.createObjectURL(new Blob([res.data])); const link = document.createElement('a'); link.href = url; link.setAttribute('download', `biodata_${employee?.nik || employee?.id}.pdf`); document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url); }}>Unduh PDF</Button>
