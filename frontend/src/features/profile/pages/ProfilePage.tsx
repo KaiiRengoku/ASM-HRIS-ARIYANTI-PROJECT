@@ -589,9 +589,28 @@ export default function ProfilePage() {
             {/* Export */}
             <Card className="p-5 flex items-center justify-between flex-wrap gap-3">
                 <div><h3 className="font-bold text-slate-800 text-sm">Export Biodata</h3><p className="text-xs text-muted-foreground mt-0.5">Unduh ringskas biodata dalam format PDF atau Word</p></div>
-                <div className="flex gap-2">
-                    <Button onClick={async () => { const res = await api.get(`/reports/biodata-pdf/${employee?.id}`, { responseType: 'blob' }); const url = window.URL.createObjectURL(new Blob([res.data])); const link = document.createElement('a'); link.href = url; link.setAttribute('download', `biodata_${employee?.nik || employee?.id}.pdf`); document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url); }}>Unduh PDF</Button>
-                    <Button variant="outline" onClick={async () => { const res = await api.get(`/reports/biodata-word/${employee?.id}`, { responseType: 'blob' }); const url = window.URL.createObjectURL(new Blob([res.data])); const link = document.createElement('a'); link.href = url; link.setAttribute('download', `biodata_${employee?.nik || employee?.id}.doc`); document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url); }}>Unduh Word</Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={async () => {
+                        const res = await api.get(`/reports/biodata-pdf/${employee?.id}`, { params: { detail: 'lite' }, responseType: 'blob' });
+                        const url = window.URL.createObjectURL(new Blob([res.data]));
+                        const link = document.createElement('a'); link.href = url;
+                        link.setAttribute('download', `biodata_lite_${employee?.nik || employee?.id}.pdf`);
+                        document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
+                    }}>PDF Lite</Button>
+                    <Button size="sm" onClick={async () => {
+                        const res = await api.get(`/reports/biodata-pdf/${employee?.id}`, { params: { detail: 'full' }, responseType: 'blob' });
+                        const url = window.URL.createObjectURL(new Blob([res.data]));
+                        const link = document.createElement('a'); link.href = url;
+                        link.setAttribute('download', `biodata_full_${employee?.nik || employee?.id}.pdf`);
+                        document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
+                    }}>PDF Full</Button>
+                    <Button variant="outline" size="sm" onClick={async () => {
+                        const res = await api.get(`/reports/biodata-word/${employee?.id}`, { responseType: 'blob' });
+                        const url = window.URL.createObjectURL(new Blob([res.data]));
+                        const link = document.createElement('a'); link.href = url;
+                        link.setAttribute('download', `biodata_${employee?.nik || employee?.id}.doc`);
+                        document.body.appendChild(link); link.click(); link.remove(); window.URL.revokeObjectURL(url);
+                    }}>Word</Button>
                 </div>
             </Card>
         </div>

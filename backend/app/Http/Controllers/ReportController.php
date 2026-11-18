@@ -250,13 +250,21 @@ public function exportBiodataPdf(Request $request, $id)
     if (!$this->canViewBiodata($request, (int) $id)) {
         return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
     }
-    $employee = Employee::with(['position', 'organizationalUnit', 'educations', 'functional', 'teachingAssignments', 'positionHistories', 'user.roles'])->findOrFail($id);
+    $detail = $request->query('detail', 'full') === 'lite' ? 'lite' : 'full';
+    $employee = Employee::with([
+        'position', 'organizationalUnit', 'educations', 'functional',
+        'teachingAssignments', 'positionHistories', 'user.roles',
+        'certifications',
+        'dosenProfil.skRecords',
+        'strukturalProfil.skRecords',
+    ])->findOrFail($id);
     $isDosen = (bool) $employee->is_dosen;
     $isPegawai = $isDosen || collect($employee->user?->roles)->contains(fn ($r) => in_array(($r['code'] ?? $r), ['PEGAWAI', 'DOSEN'], true));
     $fotoUrl = $this->biodataFotoUrl($employee);
-    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.biodata', compact('employee', 'isDosen', 'isPegawai', 'fotoUrl'));
-    $this->audit($request, 'reports/biodata-pdf/' . $id, Employee::class, (int) $id);
-    return $pdf->download('biodata_' . $employee->nik . '.pdf');
+    $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.biodata', compact('employee', 'isDosen', 'isPegawai', 'fotoUrl', 'detail'));
+    $suffix = $detail === 'lite' ? '_lite' : '_full';
+    $this->audit($request, 'reports/biodata-pdf/' . $id . '?detail=' . $detail, Employee::class, (int) $id);
+    return $pdf->download('biodata' . $suffix . '_' . $employee->nik . '.pdf');
 }
 
 public function exportBiodataWord(Request $request, $id)
@@ -264,11 +272,18 @@ public function exportBiodataWord(Request $request, $id)
     if (!$this->canViewBiodata($request, (int) $id)) {
         return response()->json(['success' => false, 'message' => 'Forbidden.'], 403);
     }
-    $employee = Employee::with(['position', 'organizationalUnit', 'educations', 'functional', 'teachingAssignments', 'positionHistories', 'user.roles'])->findOrFail($id);
+    $detail = 'full';
+    $employee = Employee::with([
+        'position', 'organizationalUnit', 'educations', 'functional',
+        'teachingAssignments', 'positionHistories', 'user.roles',
+        'certifications',
+        'dosenProfil.skRecords',
+        'strukturalProfil.skRecords',
+    ])->findOrFail($id);
     $isDosen = (bool) $employee->is_dosen;
     $isPegawai = $isDosen || collect($employee->user?->roles)->contains(fn ($r) => in_array(($r['code'] ?? $r), ['PEGAWAI', 'DOSEN'], true));
     $fotoUrl = $this->biodataFotoUrl($employee);
-    $html = view('pdf.biodata', compact('employee', 'isDosen', 'isPegawai', 'fotoUrl'))->render();
+    $html = view('pdf.biodata', compact('employee', 'isDosen', 'isPegawai', 'fotoUrl', 'detail'))->render();
     $filename = 'biodata_' . $employee->nik . '.doc';
     $this->audit($request, 'reports/biodata-word/' . $id, Employee::class, (int) $id);
     return Response::make($html, 200, [

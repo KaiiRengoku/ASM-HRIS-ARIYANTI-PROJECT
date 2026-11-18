@@ -41,6 +41,7 @@
         <div class="row"><span class="label">Nomor HP</span> {{ $employee->nomor_hp ?? '-' }}</div>
     </div>
 
+    @if(($detail ?? 'full') !== 'lite')
     <h2>B. DATA PENDIDIKAN (FORMAL)</h2>
     @php($byJenjang = $employee->educations->keyBy('jenjang'))
     <table>
@@ -55,16 +56,16 @@
         </tr>
         @endforeach
     </table>
-    <div class="row"><span class="label">Sertifikasi</span> {{ $employee->functional?->sertifikasi ?? '-' }}</div>
+    <div class="row"><span class="label">Sertifikasi</span> {{ $employee->functional?->sertifikasi ?? $employee->strukturalProfil?->sertifikasi ?? '-' }}</div>
 
     <h2>C. DATA KEPEGAWAIAN DAN JABATAN FUNGSIONAL</h2>
     <div>
         <div class="row"><span class="label">NIP</span> {{ $employee->nip ?? '-' }}</div>
-        <div class="row"><span class="label">NIDN</span> {{ $employee->nidn ?? '-' }}</div>
-        <div class="row"><span class="label">Status Kepegawaian</span> {{ $employee->functional?->status_kepegawaian_detail ?? $employee->status_kepegawaian ?? '-' }}</div>
-        <div class="row"><span class="label">Pangkat / Golongan</span> {{ $employee->functional?->pangkat ?? '-' }} / {{ $employee->functional?->golongan_ruang ?? '-' }}</div>
-        <div class="row"><span class="label">TMT Pangkat</span> {{ $employee->functional?->tmt_pangkat ?? '-' }}</div>
-        <div class="row"><span class="label">Unit Kerja</span> {{ $employee->functional?->unit_kerja ?? $employee->organizationalUnit?->name ?? '-' }}</div>
+        <div class="row"><span class="label">NIDN</span> {{ $employee->dosenProfil?->nidn ?? $employee->nidn ?? '-' }}</div>
+        <div class="row"><span class="label">Status Kepegawaian</span> {{ $employee->strukturalProfil?->status_kepegawaian ?? $employee->functional?->status_kepegawaian_detail ?? $employee->status_kepegawaian ?? '-' }}</div>
+        <div class="row"><span class="label">Pangkat / Golongan</span> {{ $employee->strukturalProfil?->pangkat ?? $employee->functional?->pangkat ?? '-' }} / {{ $employee->strukturalProfil?->golongan_ruang ?? $employee->functional?->golongan_ruang ?? '-' }}</div>
+        <div class="row"><span class="label">TMT Pangkat</span> {{ $employee->strukturalProfil?->tmt_pangkat ?? $employee->functional?->tmt_pangkat ?? '-' }}</div>
+        <div class="row"><span class="label">Unit Kerja</span> {{ $employee->strukturalProfil?->unit_kerja ?? $employee->functional?->unit_kerja ?? $employee->organizationalUnit?->name ?? '-' }}</div>
         <div class="row"><span class="label">Jabatan</span> {{ $employee->position?->name ?? '-' }}@if($employee->jabatan_utama) (Merangkap: {{ $employee->jabatan_utama }}) @endif</div>
         <div class="row"><span class="label">Tanggal Masuk</span> {{ $employee->tanggal_masuk_kerja ?? '-' }}</div>
         <div class="row"><span class="label">Lama Kerja</span> @if($employee->tanggal_masuk_kerja) @php($tahun = now()->diffInYears($employee->tanggal_masuk_kerja, true)) {{ $tahun >= 1 ? (int) floor($tahun) . ' tahun' : '< 1 tahun' }} @else - @endif</div>
@@ -77,8 +78,30 @@
         <div class="row">-</div>
     @endforelse
 
+    @if($employee->dosenProfil)
+    <h2>D. PROFIL AKADEMIK (DOSEN)</h2>
+    <div>
+        <div class="row"><span class="label">Jabatan Fungsional</span> {{ $employee->dosenProfil->jabatan_fungsional ?? '-' }}{{ $employee->dosenProfil->tmt_jabatan_fungsional ? ' (TMT ' . $employee->dosenProfil->tmt_jabatan_fungsional->format('d M Y') . ')' : '' }}</div>
+        <div class="row"><span class="label">Bidang Keahlian</span> {{ $employee->dosenProfil->bidang_keahlian ?? '-' }}</div>
+        <div class="row"><span class="label">Fakultas</span> {{ $employee->dosenProfil->fakultas?->name ?? '-' }}</div>
+        <div class="row"><span class="label">Program Studi</span> {{ $employee->dosenProfil->programStudi?->name ?? '-' }}</div>
+    </div>
+
+    <h2>D.1 RIWAYAT SK DOSEN</h2>
+    @forelse($employee->dosenProfil->skRecords as $sk)
+        <div class="row">
+            <strong>{{ $sk->jenis_sk === 'JABATAN_FUNGSIONAL' ? 'SK Jabatan Fungsional' : 'SK Angka Kredit (PAK)' }}</strong>
+            — {{ $sk->nomor_sk ?? '-' }}
+            @if($sk->tanggal_sk) (Terbit: {{ $sk->tanggal_sk->format('d-m-Y') }}) @endif
+            @if($sk->tmt) (TMT: {{ $sk->tmt->format('d-m-Y') }}) @endif
+            @if($sk->keterangan)<br><small>{{ $sk->keterangan }}</small>@endif
+        </div>
+    @empty
+        <div class="row">-</div>
+    @endforelse
+
     @if(($isPegawai ?? $isDosen ?? false))
-    <h2>D. DATA MENGAJAR</h2>
+    <h2>E. DATA MENGAJAR</h2>
     <table>
         <tr><th>Kode</th><th>Mata Kuliah</th><th>SKS</th><th>Semester</th><th>Program Studi</th><th>Kelas</th></tr>
         @forelse($employee->teachingAssignments as $ajar)
@@ -95,12 +118,43 @@
         @endforelse
     </table>
     @endif
+    @endif
+    @endif
+
+    @if($employee->strukturalProfil)
+    <h2>F. RIWAYAT SK JABATAN STRUKTURAL</h2>
+    @forelse($employee->strukturalProfil->skRecords as $sk)
+        <div class="row">
+            <strong>SK Jabatan</strong>
+            — No: {{ $sk->nomor_sk ?? '-' }}
+            @if($sk->tanggal_sk) (Terbit: {{ $sk->tanggal_sk->format('d-m-Y') }}) @endif
+            @if($sk->tmt) (TMT: {{ $sk->tmt->format('d-m-Y') }}) @endif
+            @if($sk->jabatan)<br><small>Dari: {{ $sk->jabatan['dari'] ?? '-' }} → Ke: {{ $sk->jabatan['ke'] ?? '-' }}</small>@endif
+            @if($sk->keterangan)<br><small>{{ $sk->keterangan }}</small>@endif
+        </div>
+    @empty
+        <div class="row">-</div>
+    @endforelse
+    @endif
+
+    <h2>RIWAYAT PENGEMBANGAN KOMPETENSI</h2>
+    @forelse($employee->certifications as $cert)
+        <div class="row">
+            <strong>[{{ strtoupper($cert->category) }}]</strong>
+            {{ $cert->name ?? '-' }}
+            @if($cert->organizer) — {{ $cert->organizer }} @endif
+            @if($cert->issued_at) (Terbit: {{ $cert->issued_at->format('d-m-Y') }}) @endif
+            @if($cert->description)<br><small>{{ $cert->description }}</small>@endif
+        </div>
+    @empty
+        <div class="row">Belum ada data.</div>
+    @endforelse
 
     @if($isDosen)
-    <h2>E. RIWAYAT PENELITIAN &amp; PENGABDIAN</h2>
+    <h2>G. RIWAYAT PENELITIAN &amp; PENGABDIAN</h2>
     <p>{{ $employee->functional?->riwayat_penelitian_pengabdian ?? '-' }}</p>
 
-    <h2>F. PERNYATAAN</h2>
+    <h2>H. PERNYATAAN</h2>
     <p>Data ini saya buat dengan sebenarnya.</p>
     <div class="ttd">
         <p>{{ $employee->alamat_domisili ?? $employee->tempat_lahir ?? '-' }}, {{ now()->format('d-m-Y') }}</p>
@@ -109,6 +163,7 @@
         <p>(NIP/NIDN. {{ $employee->nip ?? $employee->nidn ?? '-' }})</p>
     </div>
     @endif
+
 
     <div class="footer">Dicetak dari ASM HRIS pada {{ now()->format('d-m-Y H:i') }}</div>
 </body>
