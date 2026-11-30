@@ -252,7 +252,7 @@ class LeaveController extends Controller
     }
 
     // Kebutuhan §1.1: HRD mencatat & mengarsipkan hasil keputusan akhir sebagai arsip digital.
-    private function archiveDecision(LeaveRequest $leave, string $statusText): void
+    private function archiveDecision(LeaveRequest $leave, string $statusText, ?int $actorUserId = null): void
     {
         try {
             $leave->loadMissing(['employee', 'leaveType', 'approvals.approver']);
@@ -277,7 +277,7 @@ class LeaveController extends Controller
                 'storage_path' => $path,
                 'mime_type' => 'application/pdf',
                 'file_size' => \Illuminate\Support\Facades\Storage::disk('public')->size($path),
-                'uploaded_by' => $last?->approver_id,
+                'uploaded_by' => $actorUserId ?? $last?->approver_id,
             ]);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Gagal arsip keputusan cuti: ' . $e->getMessage());
@@ -605,8 +605,11 @@ class LeaveController extends Controller
         DB::transaction(function () use ($leave, $user, $tahapMenunggu, $level, $request) {
             // Lock baris agar double-approve race condition tidak lolos.
             $locked = LeaveRequest::where('id', $leave->id)->lockForUpdate()->first();
-            if ($locked->approvals()->where('approval_level', $level)->exists()) {
+            if ($locked->approvals()->where('approval_level', $level)->where('status', 'APPROVED')->exists()) {
                 throw new \Exception('Sudah disetujui pada tahap ini.');
+            }
+            if ($locked->approvals()->where('approval_level', $level)->where('status', 'REJECTED')->exists()) {
+                throw new \Exception('Sudah ditolak pada tahap ini.');
             }
             LeaveApproval::create([
                 'leave_request_id' => $leave->id,
@@ -689,7 +692,7 @@ class LeaveController extends Controller
             $statusText = $leave->status;
             $tahapBerikut = $this->tahapMenungguStatus($leave);
             if ($tahapMenunggu === self::TAHAP_HRD) {
-                $this->archiveDecision($leave, $statusText);
+                $this->archiveDecision($leave, $statusText, $user->id);
             }
             $leaveTypeName = $leave->leaveType->name ?? 'Cuti';
             $msg = "Pengajuan cuti {$leaveTypeName} Anda telah disetujui oleh {$user->name}"
@@ -712,7 +715,8 @@ class LeaveController extends Controller
             $this->notifyApprovers($leave);
         });
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+            \Illuminate\Support\Facades\Log::error('approve: ' . $e->getMessage(), ['leave_id' => $leave->id]);
+            return response()->json(['success' => false, 'message' => 'Sudah diproses pada tahap ini.'], 400);
         }
 
         return response()->json(['success' => true, 'message' => 'Pengajuan berhasil disetujui.']);
@@ -748,8 +752,11 @@ class LeaveController extends Controller
         DB::transaction(function () use ($leave, $user, $tahapMenunggu, $level, $request) {
             // Lock baris agar double-reject race condition tidak lolos.
             $locked = LeaveRequest::where('id', $leave->id)->lockForUpdate()->first();
-            if ($locked->approvals()->where('approval_level', $level)->exists()) {
-                throw new \Exception('Sudah diproses pada tahap ini.');
+            if ($locked->approvals()->where('approval_level', $level)->where('status', 'REJECTED')->exists()) {
+                throw new \Exception('Sudah ditolak pada tahap ini.');
+            }
+            if ($locked->approvals()->where('approval_level', $level)->where('status', 'APPROVED')->exists()) {
+                throw new \Exception('Sudah disetujui pada tahap ini.');
             }
             LeaveApproval::create([
                 'leave_request_id' => $leave->id,
@@ -783,7 +790,8 @@ class LeaveController extends Controller
             $this->notifyLeaveStatus($leave, $user, $statusText, $msg);
         });
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+            \Illuminate\Support\Facades\Log::error('reject: ' . $e->getMessage(), ['leave_id' => $leave->id]);
+            return response()->json(['success' => false, 'message' => 'Sudah diproses pada tahap ini.'], 400);
         }
 
         return response()->json(['success' => true, 'message' => 'Pengajuan ditolak.']);
