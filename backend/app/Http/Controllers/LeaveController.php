@@ -412,7 +412,11 @@ class LeaveController extends Controller
 
         $isEmergency = $request->boolean('is_emergency');
         $daysUntilStart = Carbon::today()->diffInDays(Carbon::parse($request->start_date), false);
-        if ($daysUntilStart < 7 && !$isEmergency) {
+        // Cuti sakit & berkabung boleh diajukan hari itu juga (keadaan personal
+        // yang mendesak); jenis lain tetap wajib 1 minggu kecuali darurat.
+        $tipeCuti = \App\Models\LeaveType::find($request->leave_type_id);
+        $bolehHariIni = in_array($tipeCuti?->code, ['SICK', 'MOURNING'], true);
+        if ($daysUntilStart < 7 && !$isEmergency && !$bolehHariIni) {
             return response()->json(['success' => false, 'message' => 'Cuti tahunan wajib diajukan minimal 1 minggu sebelumnya kecuali dalam keadaan darurat.'], 400);
         }
         if ($daysUntilStart < 7 && $isEmergency && !$request->filled('emergency_reason')) {
