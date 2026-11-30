@@ -76,7 +76,7 @@ export default function PD1Dashboard({ title = 'Dashboard Pembantu Direktur I' }
                         <CardTitle className="text-sm font-medium">Pending</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{data?.cuti_pending_dosen ?? 0}</div>
+                        <div className="text-2xl font-bold">{data?.pending_approval ?? data?.cuti_pending_dosen ?? 0}</div>
                         <p className="text-xs text-muted-foreground">Menunggu approval</p>
                     </CardContent>
                 </Card>

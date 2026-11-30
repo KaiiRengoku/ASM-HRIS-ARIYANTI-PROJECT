@@ -222,12 +222,16 @@ class DashboardController extends Controller
                 $q->where('is_dosen', true);
             })->count();
 
+        // Semua pengajuan pending (dosen + non-dosen) untuk badge "Pending".
+        $allPending = LeaveRequest::where('status', 'Pending')->count();
+
         return response()->json([
             'success' => true,
             'data' => [
                 'total_dosen' => $totalPegawai,
                 'total_cuti_dosen' => $totalCuti,
                 'cuti_pending_dosen' => $totalPending,
+                'pending_approval' => $allPending,
                 'sisa_cuti' => $this->ownSisaCuti($request),
             ],
         ]);
