@@ -601,12 +601,13 @@ class LeaveController extends Controller
         // (atasan langsung/Kabag/Direktur), 2 = HRD.
         $level = $tahapMenunggu === self::TAHAP_HRD ? 2 : 1;
 
-        if ($leave->approvals()->where('approval_level', $level)->exists()) {
-            return response()->json(['success' => false, 'message' => 'Sudah disetujui pada tahap ini.'], 400);
-        }
-
         try {
         DB::transaction(function () use ($leave, $user, $tahapMenunggu, $level, $request) {
+            // Lock baris agar double-approve race condition tidak lolos.
+            $locked = LeaveRequest::where('id', $leave->id)->lockForUpdate()->first();
+            if ($locked->approvals()->where('approval_level', $level)->exists()) {
+                throw new \Exception('Sudah disetujui pada tahap ini.');
+            }
             LeaveApproval::create([
                 'leave_request_id' => $leave->id,
                 'approver_id' => $user->id,
@@ -710,7 +711,7 @@ class LeaveController extends Controller
             // Kabari meja berikutnya (HRD) bila masih perlu dilanjutkan.
             $this->notifyApprovers($leave);
         });
-        } catch (\RuntimeException $e) {
+        } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
         }
 
@@ -743,12 +744,13 @@ class LeaveController extends Controller
         // 1 = penyetuju pertama (atasan langsung/Kabag/Direktur), 2 = HRD.
         $level = $tahapMenunggu === self::TAHAP_HRD ? 2 : 1;
 
-        // Prevent duplicate rejection
-        if ($leave->approvals()->where('approval_level', $level)->exists()) {
-            return response()->json(['success' => false, 'message' => 'Sudah diproses pada tahap ini.'], 400);
-        }
-
+        try {
         DB::transaction(function () use ($leave, $user, $tahapMenunggu, $level, $request) {
+            // Lock baris agar double-reject race condition tidak lolos.
+            $locked = LeaveRequest::where('id', $leave->id)->lockForUpdate()->first();
+            if ($locked->approvals()->where('approval_level', $level)->exists()) {
+                throw new \Exception('Sudah diproses pada tahap ini.');
+            }
             LeaveApproval::create([
                 'leave_request_id' => $leave->id,
                 'approver_id' => $user->id,
@@ -780,6 +782,9 @@ class LeaveController extends Controller
             $msg = "Pengajuan cuti {$leaveTypeName} Anda ditolak oleh {$user->name}. Alasan: {$request->reason}";
             $this->notifyLeaveStatus($leave, $user, $statusText, $msg);
         });
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        }
 
         return response()->json(['success' => true, 'message' => 'Pengajuan ditolak.']);
     }
