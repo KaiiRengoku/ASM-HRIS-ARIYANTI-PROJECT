@@ -32,7 +32,9 @@ class ReportController extends Controller
     private function employeesQuery(Request $request)
     {
         return Employee::with(['position', 'organizationalUnit'])
-            ->when($this->kabagUnitId($request), fn ($q, $unitId) => $q->where('organizational_unit_id', $unitId));
+            ->when($this->kabagUnitId($request), fn ($q, $unitId) => $q->where('organizational_unit_id', $unitId))
+            ->when($request->filled('organizational_unit_id'), fn ($q) => $q->where('organizational_unit_id', $request->integer('organizational_unit_id')))
+            ->when($request->filled('status_kepegawaian'), fn ($q) => $q->where('status_kepegawaian', $request->input('status_kepegawaian')));
     }
 
     // Hitung durasi masa kerja (tahun) dari tanggal_masuk_kerja.

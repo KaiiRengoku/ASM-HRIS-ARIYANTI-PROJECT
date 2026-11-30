@@ -23,6 +23,8 @@ export default function ReportPage() {
     const [recapUnit, setRecapUnit] = useState('');
     const [biodataEmployeeId, setBiodataEmployeeId] = useState('');
     const [biodataDetail, setBiodataDetail] = useState<'lite' | 'full'>('full');
+    const [empFilterUnit, setEmpFilterUnit] = useState('');
+    const [empFilterStatus, setEmpFilterStatus] = useState('');
     const { hasPermission, hasRole } = useAuthStore();
     const canExportEmployees = hasPermission('employee.export');
     const canExportLeaves = hasPermission('leave.export');
@@ -40,7 +42,7 @@ export default function ReportPage() {
     const { data: units } = useQuery({
         queryKey: ['organizational-units'],
         queryFn: async () => (await api.get('/organizational-units')).data.data,
-        enabled: canViewRecap,
+        enabled: canViewRecap || canExportEmployees,
     });
     const dosenCuti = (recap as any[] | undefined)
         ?.filter((r) => r.is_dosen)
@@ -64,9 +66,16 @@ export default function ReportPage() {
         return qs ? `?${qs}` : '';
     };
 
+const empParams = () => {
+        const p: Record<string, string> = {};
+        if (empFilterUnit) p.organizational_unit_id = empFilterUnit;
+        if (empFilterStatus) p.status_kepegawaian = empFilterStatus;
+        return p;
+    };
+
 const exportEmployees = async () => {
     try {
-        const response = await api.get('/reports/employees/export', { responseType: 'blob' });
+        const response = await api.get('/reports/employees/export', { params: empParams(), responseType: 'blob' });
         const url = window.URL.createObjectURL(new Blob([response.data]));
         const link = document.createElement('a');
         link.href = url;
@@ -98,9 +107,9 @@ const exportLeaves = async () => {
     }
 };
 
-const downloadBlob = async (url: string, filename: string) => {
+const downloadBlob = async (url: string, filename: string, params?: Record<string, string>) => {
     try {
-        const response = await api.get(url, { responseType: 'blob' });
+        const response = await api.get(url, { params, responseType: 'blob' });
         const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
         const link = document.createElement('a');
         link.href = blobUrl;
@@ -150,10 +159,38 @@ const downloadBiodata = async () => {
                     <CardTitle>Ekspor Data Pegawai</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                    <div className="flex flex-wrap gap-3 items-end">
+                        <div className="space-y-2">
+                            <Label>Unit Kerja</Label>
+                            <Select value={empFilterUnit || 'all'} onValueChange={(v) => setEmpFilterUnit(v === 'all' ? '' : v)}>
+                                <SelectTrigger className="w-44"><SelectValue placeholder="Semua unit" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Semua unit</SelectItem>
+                                    {units?.map((u: any) => (
+                                        <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Status Kepegawaian</Label>
+                            <Select value={empFilterStatus || 'all'} onValueChange={(v) => setEmpFilterStatus(v === 'all' ? '' : v)}>
+                                <SelectTrigger className="w-36"><SelectValue placeholder="Semua status" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">Semua status</SelectItem>
+                                    <SelectItem value="Tetap">Tetap</SelectItem>
+                                    <SelectItem value="Tidak Tetap">Tidak Tetap</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                     <div className="flex gap-2">
                         <Button onClick={exportEmployees}>CSV</Button>
-                        <Button variant="outline" onClick={() => downloadBlob('/reports/employees/pdf', `pegawai_${new Date().toISOString().slice(0,10)}.pdf`)}>PDF</Button>
+                        <Button variant="outline" onClick={() => downloadBlob('/reports/employees/pdf', `pegawai_${new Date().toISOString().slice(0,10)}.pdf`, empParams())}>PDF</Button>
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                        Tanpa filter: seluruh pegawai. Pilih unit dan/atau status untuk mempersempit hasil.
+                    </p>
                 </CardContent>
             </Card>
             )}
