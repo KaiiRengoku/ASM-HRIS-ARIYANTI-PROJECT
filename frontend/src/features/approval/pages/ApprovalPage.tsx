@@ -104,6 +104,22 @@ export default function ApprovalPage() {
         rejectMutation.mutate({ id: selectedId, reason: rejectReason });
     };
 
+    const downloadAttachment = async (att: any) => {
+        try {
+            const res = await api.get(`/leave-attachments/${att.id}/download`, { responseType: 'blob' });
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', att.file_name || `lampiran_${att.id}`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+        } catch {
+            toast({ title: 'Gagal', description: 'Lampiran tidak dapat diunduh.', variant: 'destructive' });
+        }
+    };
+
     if (isLoading) return <div className="p-6">Memuat pengajuan...</div>;
     if (error) return <div className="p-6 text-destructive">Gagal memuat data. Coba refresh.</div>;
 
@@ -136,6 +152,18 @@ export default function ApprovalPage() {
                                         <div className="col-span-2"><dt className="text-muted-foreground">Tanggal</dt><dd>{item.start_date} s.d {item.end_date}</dd></div>
                                         <div><dt className="text-muted-foreground">Total Hari</dt><dd>{item.total_days}</dd></div>
                                         <div className="col-span-2 min-w-0"><dt className="text-muted-foreground">Alasan</dt><dd className="break-words">{item.reason || '-'}</dd></div>
+                                        {item.attachments?.length > 0 && (
+                                            <div className="col-span-2 min-w-0">
+                                                <dt className="text-muted-foreground">Lampiran</dt>
+                                                <dd className="flex flex-wrap gap-2">
+                                                    {item.attachments.map((att: any) => (
+                                                        <button key={att.id} onClick={() => downloadAttachment(att)} className="max-w-full truncate text-left text-primary underline text-xs">
+                                                            {att.file_name}
+                                                        </button>
+                                                    ))}
+                                                </dd>
+                                            </div>
+                                        )}
                                     </dl>
                                     <div className="flex flex-wrap gap-2">
                                         {canApprove && (
@@ -171,13 +199,14 @@ export default function ApprovalPage() {
                                 <TableHead>Tanggal</TableHead>
                                 <TableHead>Total Hari</TableHead>
                                 <TableHead>Alasan</TableHead>
+                                <TableHead>Lampiran</TableHead>
                                 <TableHead className="text-right">Aksi</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {list.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center text-muted-foreground">Tidak ada pengajuan menunggu approval</TableCell>
+                                    <TableCell colSpan={7} className="text-center text-muted-foreground">Tidak ada pengajuan menunggu approval</TableCell>
                                 </TableRow>
                             ) : (
                                 list.map((item: any) => (
@@ -187,6 +216,17 @@ export default function ApprovalPage() {
                                         <TableCell>{item.start_date} s.d {item.end_date}</TableCell>
                                         <TableCell>{item.total_days}</TableCell>
                                         <TableCell>{item.reason || '-'}</TableCell>
+                                        <TableCell>
+                                            {item.attachments?.length ? (
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {item.attachments.map((att: any) => (
+                                                        <button key={att.id} onClick={() => downloadAttachment(att)} className="max-w-[140px] truncate text-left text-primary underline text-xs" title={att.file_name}>
+                                                            {att.file_name}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            ) : '-'}
+                                        </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex flex-wrap justify-end gap-2">
                                             {canApprove && (

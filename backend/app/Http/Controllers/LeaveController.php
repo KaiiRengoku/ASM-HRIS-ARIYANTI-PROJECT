@@ -294,7 +294,7 @@ class LeaveController extends Controller
 
     public function index(Request $request)
     {
-        $query = LeaveRequest::with(['employee', 'leaveType', 'approvals']);
+        $query = LeaveRequest::with(['employee', 'leaveType', 'approvals', 'attachments']);
 
         $isAtasan = $this->punyaBawahan($request);
         if (!$this->canViewAll($request)) {

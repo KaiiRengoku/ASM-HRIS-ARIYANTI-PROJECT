@@ -30,7 +30,7 @@ class DashboardPendingTest extends TestCase
     public function test_pd_stats_menghitung_semua_pending(): void
     {
         $pd = $this->userDenganRole('PD_II', '1002');
-        $pdEmployeeId = $pd->employee_id;
+        
 
         // Buat 3 pengajuan cuti Pending (mix: dosen + non-dosen)
         for ($i = 0; $i < 3; $i++) {
@@ -46,7 +46,7 @@ class DashboardPendingTest extends TestCase
                 'start_date' => now()->addDays(10 + $i)->toDateString(),
                 'end_date' => now()->addDays(11 + $i)->toDateString(),
                 'total_days' => 1,
-                'created_by' => $pdEmployeeId,
+                'created_by' => $pd->id,
             ]);
         }
 
