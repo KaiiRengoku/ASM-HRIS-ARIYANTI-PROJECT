@@ -26,6 +26,10 @@ class LeaveAttachment extends Model
         'verified_at' => 'datetime',
     ];
 
+    // Path storage internal tidak perlu bocor ke klien; unduhan
+    // selalu lewat endpoint download yang terproteksi.
+    protected $hidden = ['storage_disk', 'storage_path'];
+
     public function leaveRequest()
     {
         return $this->belongsTo(LeaveRequest::class);
