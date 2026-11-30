@@ -20,3 +20,4 @@ backend/public/assets/
 backend/public/index.html
 backend/public/*.bak-*/
 backend/database/seeders/ScreenshotDemoSeeder.php
+.superpowers/
