@@ -10,7 +10,10 @@ class ProfileDosenController extends Controller
     private function resolveEmployee(Request $request): \App\Models\Employee
     {
         $user = $request->user();
-        if ($user->hasRole('HRD') && $request->filled('employee_id')) {
+        if ($request->filled('employee_id')) {
+            if (!$user->hasRole('HRD')) {
+                abort(403, 'Hanya HRD yang dapat mengelola profil pegawai lain.');
+            }
             return \App\Models\Employee::findOrFail((int) $request->input('employee_id'));
         }
         return $user->employee ?? abort(404, 'Akun ini tidak terhubung ke data pegawai.');
